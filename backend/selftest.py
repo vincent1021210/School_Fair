@@ -1,0 +1,83 @@
+"""不需相機的 API 自我檢查。使用獨立資料庫檔。"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+TEMP_DB = Path(tempfile.gettempdir()) / "class-drive-thru-selftest.db"
+if TEMP_DB.exists():
+    TEMP_DB.unlink()
+os.environ["ORDER_DB"] = str(TEMP_DB)
+
+from app import FEATURE_DIM, app  # noqa: E402
+
+
+def features(fill: float) -> list[float]:
+    return [fill] * FEATURE_DIM
+
+
+def main() -> None:
+    client = app.test_client()
+    menu = client.get("/api/menu")
+    assert menu.status_code == 200
+    assert [item["name"] for item in menu.json["categories"]] == ["食物", "及時名係", "留存名係"]
+    assert len(menu.json["items"]) >= 1
+    assert all(item["category"] == "food" for item in menu.json["items"])
+
+    bad = client.post("/api/orders", json={"items": [{"id": "nope", "qty": 1}]})
+    assert bad.status_code == 400
+
+    created = client.post(
+        "/api/orders",
+        json={"items": [{"id": "chicken", "qty": 2}, {"id": "cola", "qty": 1}], "features": features(0.2)},
+    )
+    assert created.status_code == 201, created.json
+    assert created.json["number"] == "001"
+    assert created.json["total"] == 145
+    assert created.json["estimatedMinutes"] == 2
+    assert created.json["status"] == "preparing"
+
+    found = client.post("/api/orders/lookup", json={"features": features(0.2)})
+    assert found.json["matched"] is True
+    assert found.json["order"]["number"] == "001"
+
+    missed = client.post("/api/orders/lookup", json={"features": features(0.8)})
+    assert missed.json["matched"] is False
+
+    second = client.post(
+        "/api/orders",
+        json={"items": [{"id": "ice", "qty": 1}], "features": features(0.201)},
+    )
+    assert second.status_code == 201
+    ambiguous = client.post("/api/orders/lookup", json={"features": features(0.2)})
+    assert ambiguous.json["matched"] is False
+    assert ambiguous.json["ambiguous"] is True
+
+    reset = client.post("/api/admin/reset")
+    assert reset.status_code == 200
+    solo = client.post(
+        "/api/orders",
+        json={"items": [{"id": "noodles", "qty": 1}], "features": features(0.55)},
+    )
+    assert solo.json["number"] == "001"
+    assert solo.json["estimatedMinutes"] == 2
+    assert client.post("/api/admin/decay").status_code == 200
+    assert client.post("/api/admin/decay").status_code == 200
+    ready = client.get("/api/orders/by-number/003")
+    assert ready.status_code == 404
+    ready = client.get("/api/orders/by-number/%231")
+    assert ready.json["status"] == "ready"
+    assert ready.json["estimatedMinutes"] == 0
+
+    done = client.patch(f"/api/orders/{ready.json['id']}/status", json={"status": "done"})
+    assert done.json["status"] == "done"
+    hidden = client.post("/api/orders/lookup", json={"features": features(0.55)})
+    assert hidden.json["matched"] is False
+
+    print("selftest ok")
+
+
+if __name__ == "__main__":
+    main()

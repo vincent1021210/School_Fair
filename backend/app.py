@@ -1,0 +1,457 @@
+"""班級得來速：訂單、幾何特徵比對與等待時間排程。"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+DB_PATH = Path(os.environ.get("ORDER_DB", str(DATA_DIR / "orders.db")))
+
+FEATURE_VERSION = 1
+FEATURE_DIM = 16
+MINUTES_PER_AHEAD = 2
+BASE_PREP_MINUTES = 2
+MATCH_THRESHOLD = 0.10
+MATCH_MARGIN = 0.025
+DECAY_INTERVAL_SEC = 60
+
+# 製作中、待取餐可被掃臉找回；可取餐仍未取走，一併納入，避免倒數結束後反而查不到。
+LOOKUP_STATUSES = ("preparing", "pending", "ready")
+ACTIVE_QUEUE_STATUSES = ("preparing", "pending")
+DECAY_STATUSES = ("preparing", "pending")
+
+STATUS_LABELS = {
+    "preparing": "製作中",
+    "pending": "待取餐",
+    "ready": "可取餐",
+    "done": "已取餐",
+}
+
+CATEGORIES = [
+    {"id": "food", "name": "食物"},
+    {"id": "live", "name": "及時名係"},
+    {"id": "kept", "name": "留存名係"},
+]
+
+MENU = [
+    {"id": "chicken", "name": "香酥雞排", "price": 60, "tag": "熱門", "category": "food"},
+    {"id": "sweet_potato", "name": "地瓜球", "price": 40, "tag": "", "category": "food"},
+    {"id": "takoyaki", "name": "章魚燒", "price": 50, "tag": "", "category": "food"},
+    {"id": "noodles", "name": "日式炒麵", "price": 55, "tag": "", "category": "food"},
+    {"id": "hotdog", "name": "美式熱狗", "price": 35, "tag": "", "category": "food"},
+    {"id": "milk_tea", "name": "珍珠奶茶", "price": 45, "tag": "飲料", "category": "food"},
+    {"id": "cola", "name": "可樂", "price": 25, "tag": "飲料", "category": "food"},
+    {"id": "ice", "name": "霜淇淋", "price": 30, "tag": "", "category": "food"},
+]
+MENU_BY_ID = {item["id"]: item for item in MENU}
+
+app = Flask(__name__)
+CORS(app)
+db_lock = threading.Lock()
+_scheduler_started = False
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with db_lock:
+        conn = connect()
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS orders (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    number TEXT UNIQUE NOT NULL,
+                    items_json TEXT NOT NULL,
+                    total INTEGER NOT NULL,
+                    features_json TEXT,
+                    feature_version INTEGER,
+                    status TEXT NOT NULL,
+                    estimated_minutes INTEGER NOT NULL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                """
+            )
+            row = conn.execute("SELECT value FROM meta WHERE key = 'last_decay'").fetchone()
+            if row is None:
+                conn.execute(
+                    "INSERT INTO meta (key, value) VALUES ('last_decay', ?)",
+                    (str(time.time()),),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def next_number(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT number FROM orders ORDER BY id DESC LIMIT 1").fetchone()
+    current = int(row["number"]) if row else 0
+    return f"{current + 1:03d}"
+
+
+def ahead_count(conn: sqlite3.Connection, order_id: int) -> int:
+    row = conn.execute(
+        f"""
+        SELECT COUNT(*) AS n FROM orders
+        WHERE id < ? AND status IN ({",".join("?" * len(ACTIVE_QUEUE_STATUSES))})
+        """,
+        (order_id, *ACTIVE_QUEUE_STATUSES),
+    ).fetchone()
+    return int(row["n"])
+
+
+def serialize_order(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "number": row["number"],
+        "items": json.loads(row["items_json"]),
+        "total": row["total"],
+        "status": row["status"],
+        "statusLabel": STATUS_LABELS.get(row["status"], row["status"]),
+        "estimatedMinutes": row["estimated_minutes"],
+        "ahead": ahead_count(conn, row["id"]),
+        "hasFeatures": row["features_json"] is not None,
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+    }
+
+
+def parse_features(payload: dict) -> list[float] | None:
+    raw = payload.get("features", None)
+    if raw is None:
+        return None
+    if payload.get("featureVersion") not in (None, FEATURE_VERSION):
+        raise ValueError("不支援的特徵版本")
+    if not isinstance(raw, list) or len(raw) != FEATURE_DIM:
+        raise ValueError(f"特徵向量長度必須為 {FEATURE_DIM}")
+    values: list[float] = []
+    for item in raw:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError("特徵必須是數值")
+        number = float(item)
+        if not math.isfinite(number):
+            raise ValueError("特徵包含無效數值")
+        values.append(round(number, 6))
+    return values
+
+
+def normalize_items(payload: dict) -> tuple[list[dict], int]:
+    raw_items = payload.get("items")
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ValueError("請至少選擇一項餐點")
+    merged: dict[str, int] = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            raise ValueError("餐點格式不正確")
+        item_id = entry.get("id")
+        qty = entry.get("qty")
+        if item_id not in MENU_BY_ID:
+            raise ValueError("菜單中沒有這個品項")
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1 or qty > 20:
+            raise ValueError("數量必須介於 1 到 20")
+        merged[item_id] = merged.get(item_id, 0) + qty
+        if merged[item_id] > 20:
+            raise ValueError("單一品項數量不可超過 20")
+    items = []
+    total = 0
+    for item_id, qty in merged.items():
+        menu_item = MENU_BY_ID[item_id]
+        line_total = menu_item["price"] * qty
+        total += line_total
+        items.append(
+            {
+                "id": item_id,
+                "name": menu_item["name"],
+                "price": menu_item["price"],
+                "qty": qty,
+                "lineTotal": line_total,
+            }
+        )
+    return items, total
+
+
+def distance(left: list[float], right: list[float]) -> float:
+    return math.sqrt(sum((a - b) ** 2 for a, b in zip(left, right)))
+
+
+def apply_decay(extra_steps: int = 0) -> int:
+    """依經過的時間減少等待分鐘；extra_steps 供測試頁立刻再減 1 分鐘。"""
+    now = time.time()
+    with db_lock:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'last_decay'").fetchone()
+            last = float(row["value"]) if row else now
+            elapsed_steps = int((now - last) // DECAY_INTERVAL_SEC)
+            steps = elapsed_steps + max(0, extra_steps)
+            if steps <= 0:
+                return 0
+            rows = conn.execute(
+                f"""
+                SELECT id, estimated_minutes, status FROM orders
+                WHERE status IN ({",".join("?" * len(DECAY_STATUSES))})
+                """,
+                DECAY_STATUSES,
+            ).fetchall()
+            for item in rows:
+                remaining = max(0, int(item["estimated_minutes"]) - steps)
+                status = "ready" if remaining == 0 else item["status"]
+                conn.execute(
+                    """
+                    UPDATE orders
+                    SET estimated_minutes = ?, status = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (remaining, status, now, item["id"]),
+                )
+            new_last = last + elapsed_steps * DECAY_INTERVAL_SEC
+            if extra_steps:
+                new_last = max(new_last, now)
+            conn.execute(
+                "UPDATE meta SET value = ? WHERE key = 'last_decay'",
+                (str(new_last),),
+            )
+            conn.commit()
+            return len(rows)
+        finally:
+            conn.close()
+
+
+def maybe_decay() -> None:
+    apply_decay(0)
+
+
+def scheduler_loop() -> None:
+    while True:
+        time.sleep(5)
+        try:
+            maybe_decay()
+        except Exception:
+            app.logger.exception("等待時間更新失敗")
+
+
+def start_scheduler() -> None:
+    global _scheduler_started
+    if _scheduler_started:
+        return
+    _scheduler_started = True
+    threading.Thread(target=scheduler_loop, name="wait-decay", daemon=True).start()
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({"ok": True, "featureVersion": FEATURE_VERSION})
+
+
+@app.get("/api/menu")
+def menu():
+    return jsonify({"categories": CATEGORIES, "items": MENU})
+
+
+@app.post("/api/orders")
+def create_order():
+    payload = request.get_json(silent=True) or {}
+    try:
+        items, total = normalize_items(payload)
+        features = parse_features(payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    now = time.time()
+    with db_lock:
+        conn = connect()
+        try:
+            ahead = conn.execute(
+                f"""
+                SELECT COUNT(*) AS n FROM orders
+                WHERE status IN ({",".join("?" * len(ACTIVE_QUEUE_STATUSES))})
+                """,
+                ACTIVE_QUEUE_STATUSES,
+            ).fetchone()["n"]
+            minutes = BASE_PREP_MINUTES + int(ahead) * MINUTES_PER_AHEAD
+            number = next_number(conn)
+            cur = conn.execute(
+                """
+                INSERT INTO orders (
+                    number, items_json, total, features_json, feature_version,
+                    status, estimated_minutes, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 'preparing', ?, ?, ?)
+                """,
+                (
+                    number,
+                    json.dumps(items, ensure_ascii=False),
+                    total,
+                    json.dumps(features) if features is not None else None,
+                    FEATURE_VERSION if features is not None else None,
+                    minutes,
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM orders WHERE id = ?", (cur.lastrowid,)).fetchone()
+            body = serialize_order(conn, row)
+        finally:
+            conn.close()
+    return jsonify(body), 201
+
+
+@app.post("/api/orders/lookup")
+def lookup_order():
+    payload = request.get_json(silent=True) or {}
+    try:
+        features = parse_features(payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if features is None:
+        return jsonify({"error": "缺少人臉幾何特徵"}), 400
+
+    with db_lock:
+        conn = connect()
+        try:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM orders
+                WHERE features_json IS NOT NULL
+                  AND status IN ({",".join("?" * len(LOOKUP_STATUSES))})
+                ORDER BY id ASC
+                """,
+                LOOKUP_STATUSES,
+            ).fetchall()
+            scored: list[tuple[float, sqlite3.Row]] = []
+            for row in rows:
+                stored = json.loads(row["features_json"])
+                if not isinstance(stored, list) or len(stored) != FEATURE_DIM:
+                    continue
+                scored.append((distance(features, [float(v) for v in stored]), row))
+            scored.sort(key=lambda item: item[0])
+            if not scored or scored[0][0] > MATCH_THRESHOLD:
+                return jsonify({"matched": False})
+            if len(scored) > 1 and scored[1][0] - scored[0][0] < MATCH_MARGIN:
+                return jsonify(
+                    {
+                        "matched": False,
+                        "ambiguous": True,
+                        "message": "有多筆訂單的幾何比例太接近，請改用號碼查詢",
+                    }
+                )
+            best_distance, best_row = scored[0]
+            return jsonify(
+                {
+                    "matched": True,
+                    "distance": round(best_distance, 5),
+                    "order": serialize_order(conn, best_row),
+                }
+            )
+        finally:
+            conn.close()
+
+
+@app.get("/api/orders/by-number/<number>")
+def get_by_number(number: str):
+    cleaned = number.strip().lstrip("#")
+    if not cleaned.isdigit():
+        return jsonify({"error": "號碼格式不正確"}), 400
+    cleaned = f"{int(cleaned):03d}"
+    with db_lock:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT * FROM orders WHERE number = ?", (cleaned,)).fetchone()
+            if row is None:
+                return jsonify({"error": "找不到這個號碼"}), 404
+            return jsonify(serialize_order(conn, row))
+        finally:
+            conn.close()
+
+
+@app.get("/api/orders")
+def list_orders():
+    with db_lock:
+        conn = connect()
+        try:
+            rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+            return jsonify({"orders": [serialize_order(conn, row) for row in rows]})
+        finally:
+            conn.close()
+
+
+@app.patch("/api/orders/<int:order_id>/status")
+def update_status(order_id: int):
+    payload = request.get_json(silent=True) or {}
+    status = payload.get("status")
+    if status not in STATUS_LABELS:
+        return jsonify({"error": "不支援的狀態"}), 400
+    now = time.time()
+    with db_lock:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            if row is None:
+                return jsonify({"error": "找不到訂單"}), 404
+            minutes = 0 if status in ("ready", "done") else row["estimated_minutes"]
+            if status == "preparing" and minutes == 0:
+                minutes = BASE_PREP_MINUTES
+            conn.execute(
+                """
+                UPDATE orders
+                SET status = ?, estimated_minutes = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (status, minutes, now, order_id),
+            )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            return jsonify(serialize_order(conn, updated))
+        finally:
+            conn.close()
+
+
+@app.post("/api/admin/decay")
+def admin_decay():
+    """測試用：立刻套用一次「過了一分鐘」的等待時間更新。"""
+    affected = apply_decay(extra_steps=1)
+    return jsonify({"ok": True, "affected": affected})
+
+
+@app.post("/api/admin/reset")
+def admin_reset():
+    with db_lock:
+        conn = connect()
+        try:
+            conn.execute("DELETE FROM orders")
+            conn.execute(
+                "UPDATE meta SET value = ? WHERE key = 'last_decay'",
+                (str(time.time()),),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True})
+
+
+init_db()
+start_scheduler()
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)

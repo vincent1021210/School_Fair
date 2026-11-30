@@ -1,0 +1,45 @@
+export type MenuCategory = {
+  id: string;
+  name: string;
+};
+
+export type MenuItem = {
+  id: string;
+  name: string;
+  price: number;
+  tag: string;
+  category: string;
+};
+
+export type OrderLine = {
+  id: string;
+  name: string;
+  price: number;
+  qty: number;
+  lineTotal: number;
+};
+
+export type Order = {
+  id: number;
+  number: string;
+  items: OrderLine[];
+  total: number;
+  status: "preparing" | "pending" | "ready" | "done";
+  statusLabel: string;
+  estimatedMinutes: number;
+  ahead: number;
+  hasFeatures: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type DraftLine = {
+  id: string;
+  qty: number;
+};
+
+export type Landmark = {
+  x: number;
+  y: number;
+  z: number;
+};
