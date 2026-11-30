@@ -1,7 +1,8 @@
 import { FaceLandmarker, FilesetResolver, type FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 
-const WASM_PATH = "/wasm";
-const MODEL_PATH = "/models/face_landmarker.task";
+const BASE = import.meta.env.BASE_URL;
+const WASM_PATH = `${BASE}wasm`;
+const MODEL_PATH = `${BASE}models/face_landmarker.task`;
 
 let landmarker: FaceLandmarker | null = null;
 let loading: Promise<FaceLandmarker> | null = null;
