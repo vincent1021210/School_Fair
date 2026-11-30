@@ -3,7 +3,12 @@ import { button, el, go } from "../dom";
 export function mountHome(root: HTMLElement): () => void {
   const shell = el("main", "screen home");
   const hero = el("section", "hero");
+  const logo = document.createElement("img");
+  logo.className = "logo";
+  logo.alt = "班級得來速標誌";
+  logo.src = `${import.meta.env.BASE_URL}logo.png`;
   hero.append(
+    logo,
     el("p", "eyebrow", "園遊會攤位"),
     el("h1", "title", "班級得來速"),
     el("p", "lead", "點餐後以臉部幾何比例幫你找回號碼。照片不會離開這台平板，光線不足時可以改用手輸號碼。"),
