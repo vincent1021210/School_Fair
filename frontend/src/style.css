@@ -31,7 +31,7 @@ button { cursor: pointer; }
 .home { display: flex; flex-direction: column; justify-content: center; }
 .hero { text-align: center; }
 .logo {
-  width: min(280px, 70vw);
+  width: min(440px, 88vw);
   height: auto;
   display: block;
   margin: 0 auto 8px;

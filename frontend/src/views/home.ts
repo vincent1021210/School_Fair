@@ -6,7 +6,7 @@ export function mountHome(root: HTMLElement): () => void {
   const logo = document.createElement("img");
   logo.className = "logo";
   logo.alt = "班級得來速標誌";
-  logo.src = `${import.meta.env.BASE_URL}logo.png`;
+  logo.src = `${import.meta.env.BASE_URL}logo-upright.png`;
   hero.append(
     logo,
     el("p", "eyebrow", "園遊會攤位"),
