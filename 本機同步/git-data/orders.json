@@ -1,19 +1,19 @@
 {
-  "updatedAt": "2026-12-01T22:21:32",
+  "updatedAt": "2026-12-01T22:21:42",
   "numbers": [
     {
       "number": "001",
       "status": "製作中",
       "items": "香酥雞排×1",
       "total": 60,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     },
     {
       "number": "002",
       "status": "製作中",
       "items": "地瓜球×1",
       "total": 40,
-      "estimatedMinutes": 4
+      "estimatedMinutes": 3
     }
   ]
 }
