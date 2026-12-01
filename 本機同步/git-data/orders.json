@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T22:24:42",
+  "updatedAt": "2026-12-01T22:27:02",
   "numbers": [
     {
       "number": "001",
@@ -10,7 +10,7 @@
     },
     {
       "number": "002",
-      "status": "可取餐",
+      "status": "已取餐",
       "items": "地瓜球×1",
       "total": 40,
       "estimatedMinutes": 0
