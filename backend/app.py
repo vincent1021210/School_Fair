@@ -6,11 +6,12 @@ import json
 import math
 import os
 import sqlite3
+import tempfile
 import threading
 import time
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, abort, jsonify, request, send_file
 from flask_cors import CORS
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -48,6 +49,7 @@ MENU = [
     {"id": "sweet_potato", "name": "地瓜球", "price": 40, "tag": "", "category": "food"},
     {"id": "takoyaki", "name": "章魚燒", "price": 50, "tag": "", "category": "food"},
     {"id": "noodles", "name": "日式炒麵", "price": 55, "tag": "", "category": "food"},
+    {"id": "fried_instant_noodles", "name": "炒泡麵", "price": 50, "tag": "", "category": "food"},
     {"id": "hotdog", "name": "美式熱狗", "price": 35, "tag": "", "category": "food"},
     {"id": "milk_tea", "name": "珍珠奶茶", "price": 45, "tag": "飲料", "category": "food"},
     {"id": "cola", "name": "可樂", "price": 25, "tag": "飲料", "category": "food"},
@@ -384,6 +386,27 @@ def get_by_number(number: str):
             conn.close()
 
 
+@app.get("/api/database/download")
+def download_database():
+    if not DB_PATH.exists():
+        return jsonify({"error": "還沒有資料庫"}), 404
+    export_path = Path(tempfile.gettempdir()) / "school-fair-orders.db"
+    with db_lock:
+        source = sqlite3.connect(DB_PATH)
+        target = sqlite3.connect(export_path)
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+    return send_file(
+        export_path,
+        as_attachment=True,
+        download_name="orders.db",
+        mimetype="application/octet-stream",
+    )
+
+
 @app.get("/api/orders")
 def list_orders():
     with db_lock:
@@ -447,6 +470,33 @@ def admin_reset():
         finally:
             conn.close()
     return jsonify({"ok": True})
+
+
+FRONTEND_DIST = (BASE_DIR.parent / "frontend" / "dist").resolve()
+
+
+def send_frontend(path: str):
+    if path == "api" or path.startswith("api/"):
+        abort(404)
+    candidate = (FRONTEND_DIST / path).resolve()
+    if candidate != FRONTEND_DIST and FRONTEND_DIST not in candidate.parents:
+        abort(404)
+    if candidate.is_file():
+        return send_file(candidate)
+    index = FRONTEND_DIST / "index.html"
+    if index.is_file():
+        return send_file(index)
+    abort(404)
+
+
+@app.get("/")
+def frontend_index():
+    return send_frontend("index.html")
+
+
+@app.get("/<path:path>")
+def frontend_files(path: str):
+    return send_frontend(path)
 
 
 init_db()
