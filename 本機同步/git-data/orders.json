@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T07:34:21",
+  "updatedAt": "2026-12-02T07:34:41",
   "numbers": [
     {
       "number": "001",
@@ -27,14 +27,14 @@
       "status": "製作中",
       "items": "炒泡麵×1",
       "total": 50,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     },
     {
       "number": "005",
       "status": "製作中",
       "items": "炒泡麵×1",
       "total": 50,
-      "estimatedMinutes": 4
+      "estimatedMinutes": 3
     }
   ]
 }
