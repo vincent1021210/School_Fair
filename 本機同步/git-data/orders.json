@@ -1,4 +1,12 @@
 {
-  "updatedAt": null,
-  "numbers": []
+  "updatedAt": "2026-12-01T22:21:12",
+  "numbers": [
+    {
+      "number": "001",
+      "status": "製作中",
+      "items": "香酥雞排×1",
+      "total": 60,
+      "estimatedMinutes": 2
+    }
+  ]
 }
