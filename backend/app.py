@@ -23,7 +23,6 @@ FEATURE_DIM = 16
 MINUTES_PER_AHEAD = 2
 BASE_PREP_MINUTES = 2
 MATCH_THRESHOLD = 0.10
-MATCH_MARGIN = 0.025
 DECAY_INTERVAL_SEC = 60
 
 # 製作中、待取餐可被掃臉找回；可取餐仍未取走，一併納入，避免倒數結束後反而查不到。
@@ -380,20 +379,22 @@ def lookup_order():
             scored.sort(key=lambda item: item[0])
             if not scored or scored[0][0] > MATCH_THRESHOLD:
                 return jsonify({"matched": False})
-            if len(scored) > 1 and scored[1][0] - scored[0][0] < MATCH_MARGIN:
-                return jsonify(
-                    {
-                        "matched": False,
-                        "ambiguous": True,
-                        "message": "有多筆訂單的幾何比例太接近，請改用號碼查詢",
-                    }
-                )
             best_distance, best_row = scored[0]
+            best_features = [float(value) for value in json.loads(best_row["features_json"])]
+            matched_rows = []
+            for dist, row in scored:
+                stored = [float(value) for value in json.loads(row["features_json"])]
+                same_face = dist <= MATCH_THRESHOLD or distance(stored, best_features) <= MATCH_THRESHOLD
+                if same_face:
+                    matched_rows.append(row)
+            matched_rows.sort(key=lambda row: row["number"])
+            orders = [serialize_order(conn, row) for row in matched_rows]
             return jsonify(
                 {
                     "matched": True,
                     "distance": round(best_distance, 5),
                     "order": serialize_order(conn, best_row),
+                    "orders": orders,
                 }
             )
         finally:

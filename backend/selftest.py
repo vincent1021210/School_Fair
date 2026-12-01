@@ -42,6 +42,7 @@ def main() -> None:
     found = client.post("/api/orders/lookup", json={"features": features(0.2)})
     assert found.json["matched"] is True
     assert found.json["order"]["number"] == "001"
+    assert [item["number"] for item in found.json["orders"]] == ["001"]
 
     missed = client.post("/api/orders/lookup", json={"features": features(0.8)})
     assert missed.json["matched"] is False
@@ -51,9 +52,9 @@ def main() -> None:
         json={"items": [{"id": "ice", "qty": 1}], "features": features(0.201)},
     )
     assert second.status_code == 201
-    ambiguous = client.post("/api/orders/lookup", json={"features": features(0.2)})
-    assert ambiguous.json["matched"] is False
-    assert ambiguous.json["ambiguous"] is True
+    same_face = client.post("/api/orders/lookup", json={"features": features(0.2)})
+    assert same_face.json["matched"] is True
+    assert [item["number"] for item in same_face.json["orders"]] == ["001", "002"]
 
     reset = client.post("/api/admin/reset")
     assert reset.status_code == 200

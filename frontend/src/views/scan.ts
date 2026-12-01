@@ -96,21 +96,34 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () =>
     hint.textContent = "正在比對訂單…";
     try {
       const result = await lookupByFeatures(features);
-      if (!result.matched || !result.order) {
+      const orders = result.orders?.length ? result.orders : result.order ? [result.order] : [];
+      if (!result.matched || orders.length === 0) {
         dialog(result.ambiguous ? "無法確定是哪一筆" : "查無您的點餐紀錄", result.message || "請問是否要開始點餐？", [
           button("立即點餐", "btn btn-primary", () => go("/order")),
           button("返回首頁", "btn btn-ghost", () => go("/")),
         ]);
         return;
       }
-      const order = result.order;
-      dialog("已找到您的訂單！", `您是 #${order.number} 號，前方還需要等待 ${order.ahead} 位`, [
-        button("查看餐點與倒數進度", "btn btn-primary", () => {
-          sessionStorage.setItem("currentNumber", order.number);
-          go(`/waiting/${order.number}`);
-        }),
-        button("返回首頁", "btn btn-ghost", () => go("/")),
-      ]);
+      const openOrder = (number: string) => {
+        sessionStorage.setItem("currentNumber", number);
+        go(`/waiting/${number}`);
+      };
+      if (orders.length === 1) {
+        const order = orders[0];
+        dialog("已找到您的訂單！", `您是 #${order.number} 號，前方還需要等待 ${order.ahead} 位`, [
+          button("查看餐點與倒數進度", "btn btn-primary", () => openOrder(order.number)),
+          button("返回首頁", "btn btn-ghost", () => go("/")),
+        ]);
+        return;
+      }
+      dialog(
+        "找到您的多筆訂單",
+        `同一張臉有 ${orders.length} 筆未取餐：${orders.map((order) => `#${order.number}`).join("、")}`,
+        [
+          ...orders.map((order) => button(`查看 #${order.number}`, "btn btn-primary", () => openOrder(order.number))),
+          button("返回首頁", "btn btn-ghost", () => go("/")),
+        ],
+      );
     } catch (error) {
       busy = false;
       showFallback(error instanceof Error ? error.message : "查詢失敗");

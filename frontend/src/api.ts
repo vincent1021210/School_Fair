@@ -74,6 +74,7 @@ export function lookupByFeatures(features: number[]): Promise<{
   message?: string;
   distance?: number;
   order?: Order;
+  orders?: Order[];
 }> {
   return request("/api/orders/lookup", {
     method: "POST",
