@@ -55,7 +55,26 @@ MENU = [
     {"id": "cola", "name": "可樂", "price": 25, "tag": "飲料", "category": "food"},
     {"id": "ice", "name": "霜淇淋", "price": 30, "tag": "", "category": "food"},
 ]
-MENU_BY_ID = {item["id"]: item for item in MENU}
+MENU_FILE = BASE_DIR.parent / "本機同步" / "menu.json"
+
+
+def current_catalog() -> tuple[list[dict], list[dict]]:
+    """網頁每次讀菜單時，優先使用電腦上同步程式寫入的 menu.json。"""
+    if MENU_FILE.exists():
+        try:
+            saved = json.loads(MENU_FILE.read_text(encoding="utf-8"))
+            items = saved.get("items")
+            categories = saved.get("categories") or CATEGORIES
+            if isinstance(items, list) and items:
+                return categories, items
+        except (OSError, json.JSONDecodeError):
+            pass
+    return CATEGORIES, MENU
+
+
+def current_menu_by_id() -> dict[str, dict]:
+    _, items = current_catalog()
+    return {item["id"]: item for item in items if isinstance(item, dict) and item.get("id")}
 
 app = Flask(__name__)
 CORS(app)
@@ -167,7 +186,8 @@ def normalize_items(payload: dict) -> tuple[list[dict], int]:
             raise ValueError("餐點格式不正確")
         item_id = entry.get("id")
         qty = entry.get("qty")
-        if item_id not in MENU_BY_ID:
+        menu_by_id = current_menu_by_id()
+        if item_id not in menu_by_id:
             raise ValueError("菜單中沒有這個品項")
         if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1 or qty > 20:
             raise ValueError("數量必須介於 1 到 20")
@@ -176,8 +196,9 @@ def normalize_items(payload: dict) -> tuple[list[dict], int]:
             raise ValueError("單一品項數量不可超過 20")
     items = []
     total = 0
+    menu_by_id = current_menu_by_id()
     for item_id, qty in merged.items():
-        menu_item = MENU_BY_ID[item_id]
+        menu_item = menu_by_id[item_id]
         line_total = menu_item["price"] * qty
         total += line_total
         items.append(
@@ -260,6 +281,15 @@ def start_scheduler() -> None:
     threading.Thread(target=scheduler_loop, name="wait-decay", daemon=True).start()
 
 
+REMOTE_BLOCKED = {"/api/admin/decay", "/api/admin/reset", "/api/database/download"}
+
+
+@app.before_request
+def block_remote_admin():
+    if request.path in REMOTE_BLOCKED and request.headers.get("Cf-Connecting-Ip"):
+        return jsonify({"error": "此功能只能在現場電腦使用"}), 403
+
+
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "featureVersion": FEATURE_VERSION})
@@ -267,7 +297,8 @@ def health():
 
 @app.get("/api/menu")
 def menu():
-    return jsonify({"categories": CATEGORIES, "items": MENU})
+    categories, items = current_catalog()
+    return jsonify({"categories": categories, "items": items})
 
 
 @app.post("/api/orders")

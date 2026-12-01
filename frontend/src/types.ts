@@ -9,6 +9,7 @@ export type MenuItem = {
   price: number;
   tag: string;
   category: string;
+  points?: string[];
 };
 
 export type OrderLine = {

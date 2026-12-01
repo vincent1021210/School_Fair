@@ -71,6 +71,7 @@ export function mountOrder(root: HTMLElement): () => void {
       const name = el("h2", "item-name", item.name);
       if (item.tag) name.append(el("span", "tag", item.tag));
       info.append(name, el("p", "price", `$${item.price}`));
+      if (item.points?.length) info.append(el("p", "fine-print", item.points.join(" · ")));
       const controls = el("div", "qty");
       const minus = button("－", "qty-btn", () => {
         qty.set(item.id, Math.max(0, (qty.get(item.id) ?? 0) - 1));
@@ -101,18 +102,22 @@ export function mountOrder(root: HTMLElement): () => void {
     total.append(summary, confirm);
   };
 
-  fetchMenu()
-    .then((data) => {
-      categories = data.categories;
-      menu = data.items;
-      if (!categories.some((category) => category.id === activeCategory) && categories[0]) {
-        activeCategory = categories[0].id;
-      }
-      render();
-    })
-    .catch((error: Error) => {
-      list.append(el("p", "message error", error.message));
-    });
+  const loadMenu = () => {
+    fetchMenu()
+      .then((data) => {
+        categories = data.categories;
+        menu = data.items;
+        if (!categories.some((category) => category.id === activeCategory) && categories[0]) {
+          activeCategory = categories[0].id;
+        }
+        render();
+      })
+      .catch((error: Error) => {
+        if (!menu.length) list.append(el("p", "message error", error.message));
+      });
+  };
 
-  return () => undefined;
+  loadMenu();
+  const menuTimer = window.setInterval(loadMenu, 60_000);
+  return () => window.clearInterval(menuTimer);
 }

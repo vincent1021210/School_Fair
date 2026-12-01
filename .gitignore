@@ -7,3 +7,6 @@ frontend/android/
 __pycache__/
 *.pyc
 .DS_Store
+本機同步/cloudflared.exe
+本機同步/tunnel.log
+本機同步/menu.json
