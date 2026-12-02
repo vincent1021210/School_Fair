@@ -19,6 +19,7 @@ export function mountHome(root: HTMLElement): () => void {
   actions.append(
     button("開始點餐", "btn btn-primary", () => go("/order")),
     button("查詢號碼 / 取餐進度", "btn btn-secondary", () => go("/scan/lookup")),
+    button("付錢，拿餐", "btn btn-primary", () => go("/scan/pickup")),
     button("手動輸入號碼", "btn btn-ghost", () => go("/manual")),
     button("資料庫", "btn btn-ghost", () => openDatabaseChoice(shell)),
   );

@@ -1,6 +1,7 @@
 import { fetchByNumber } from "../api";
 import { button, el, go } from "../dom";
 import type { Order } from "../types";
+import { payAndPickup } from "./pickup";
 
 const IDLE_SECONDS = 30;
 const POLL_MS = 5000;
@@ -20,7 +21,8 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
     idle = IDLE_SECONDS;
     renderIdle();
   });
-  shell.append(header, body, idleNote, stay);
+  const pickupMessage = el("p", "message", "");
+  shell.append(header, body, pickupMessage, idleNote, stay);
   root.append(shell);
 
   const renderIdle = () => {
@@ -50,6 +52,9 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
     );
     if (order.status === "ready") {
       body.prepend(el("p", "ready-banner", "可以取餐了，請到櫃檯報出號碼"));
+    }
+    if (order.status !== "done") {
+      body.append(button("付錢，拿餐", "btn btn-primary", () => payAndPickup(order, shell, pickupMessage)));
     }
   };
 

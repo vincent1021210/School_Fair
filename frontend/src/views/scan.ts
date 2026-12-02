@@ -6,10 +6,17 @@ import { averageFeatures, computeFeatures, isFacingCamera, isStable } from "../m
 import { drawFaceOverlay } from "../mediapipe/overlay";
 import type { Landmark } from "../types";
 import { clearDraft, readDraft } from "./order";
+import { orderSummary, payAndPickup } from "./pickup";
 
 const SAMPLE_LIMIT = 8;
+const TITLES = { register: "記錄取餐特徵", lookup: "掃臉查詢號碼", pickup: "付錢，拿餐" };
+const SCANNING = {
+  register: "請保持正視，正在記錄幾何比例",
+  lookup: "請保持正視，正在尋找訂單",
+  pickup: "請正視鏡頭，正在尋找要領的餐",
+};
 
-export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () => void {
+export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pickup"): () => void {
   let stream: MediaStream | null = null;
   let video: HTMLVideoElement | null = null;
   let frame = 0;
@@ -23,7 +30,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () =>
   const header = el("header", "topbar");
   header.append(
     button("返回", "btn btn-small", () => go(mode === "register" ? "/order" : "/")),
-    el("h1", "page-title", mode === "register" ? "記錄取餐特徵" : "掃臉查詢號碼"),
+    el("h1", "page-title", TITLES[mode]),
   );
   const stage = el("div", "stage");
   video = document.createElement("video");
@@ -62,6 +69,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () =>
     card.append(row);
     mask.append(card);
     shell.append(mask);
+    return card;
   };
 
   async function submitRegister(features: number[] | null) {
@@ -102,6 +110,22 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () =>
           button("立即點餐", "btn btn-primary", () => go("/order")),
           button("返回首頁", "btn btn-ghost", () => go("/")),
         ]);
+        return;
+      }
+      if (mode === "pickup") {
+        const card = dialog(
+          orders.length === 1 ? "已找到您的訂單！" : `找到您的 ${orders.length} 筆訂單`,
+          "請付錢後按下要領的那一筆",
+          [],
+        );
+        const message = el("p", "message", "");
+        const row = card.querySelector(".modal-actions");
+        orders.forEach((order) => {
+          card.insertBefore(el("p", "", orderSummary(order)), row);
+          row?.append(button(`確認付錢並拿餐 #${order.number}`, "btn btn-primary", () => payAndPickup(order, shell, message)));
+        });
+        row?.append(button("返回首頁", "btn btn-ghost", () => go("/")));
+        card.append(message);
         return;
       }
       const openOrder = (number: string) => {
@@ -175,7 +199,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup"): () =>
       hint.textContent = "請保持不動，讓五官都在畫面裡";
       return;
     }
-    hint.textContent = mode === "register" ? "請保持正視，正在記錄幾何比例" : "請保持正視，正在尋找訂單";
+    hint.textContent = SCANNING[mode];
     onFeatures(features);
   }
 

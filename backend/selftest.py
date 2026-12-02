@@ -78,6 +78,19 @@ def main() -> None:
     hidden = client.post("/api/orders/lookup", json={"features": features(0.55)})
     assert hidden.json["matched"] is False
 
+    paid = client.post(
+        "/api/orders",
+        json={"items": [{"id": "cola", "qty": 1}], "features": features(0.7)},
+    )
+    assert paid.status_code == 201
+    picked = client.post(f"/api/orders/{paid.json['id']}/pickup")
+    assert picked.status_code == 200, picked.json
+    assert picked.json["number"] == paid.json["number"]
+    remaining = client.get("/api/orders").json["orders"]
+    assert all(order["id"] != paid.json["id"] for order in remaining)
+    assert client.get(f"/api/orders/by-number/{paid.json['number']}").status_code == 404
+    assert client.post(f"/api/orders/{paid.json['id']}/pickup").status_code == 404
+
     print("selftest ok")
 
 

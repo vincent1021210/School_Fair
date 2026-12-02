@@ -790,6 +790,38 @@ def delete_order(order_id: int):
     return jsonify({"ok": True})
 
 
+@app.post("/api/orders/<int:order_id>/pickup")
+def pickup_order(order_id: int):
+    """顧客付錢拿餐：留存名係標成已拿餐，及時名係和本機刪掉這一筆。"""
+    with db_lock:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            if row is None:
+                return jsonify({"error": "找不到訂單"}), 404
+            if row["status"] == "done":
+                return jsonify({"error": "這筆已經拿過餐了"}), 409
+            body = serialize_order(conn, row)
+        finally:
+            conn.close()
+    if SHEET_SYNC:
+        target = {"number": body["number"], "imageCode": body["imageCode"]}
+        try:
+            post_sheet({"action": "pickup", **target})
+            post_sheet({"action": "delete", **target})
+        except Exception:
+            app.logger.exception("拿餐寫入試算表失敗")
+            return jsonify({"error": "試算表還沒更新，請再按一次，或請工作人員協助。"}), 502
+    with db_lock:
+        conn = connect()
+        try:
+            conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+            conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True, "number": body["number"]})
+
+
 @app.patch("/api/orders/<int:order_id>/status")
 def update_status(order_id: int):
     payload = request.get_json(silent=True) or {}

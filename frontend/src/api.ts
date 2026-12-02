@@ -94,6 +94,10 @@ export function removeLiveOrder(id: number): Promise<{ ok: boolean }> {
   return request(`/api/orders/${id}`, { method: "DELETE" });
 }
 
+export function pickupOrder(id: number): Promise<{ ok: boolean; number: string }> {
+  return request(`/api/orders/${id}/pickup`, { method: "POST", body: "{}" });
+}
+
 export function clearLiveOrders(): Promise<{ ok: boolean }> {
   return request("/api/orders/clear-live", { method: "POST", body: "{}" });
 }

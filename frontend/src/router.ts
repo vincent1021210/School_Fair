@@ -12,6 +12,7 @@ export function renderRoute(root: HTMLElement): Destroy {
   if (path === "/order") return mountOrder(root);
   if (path === "/scan/register") return mountScan(root, "register");
   if (path === "/scan/lookup") return mountScan(root, "lookup");
+  if (path === "/scan/pickup") return mountScan(root, "pickup");
   if (path === "/manual") return mountManual(root);
   if (path === "/kitchen") return mountKitchen(root);
   if (path.startsWith("/waiting/")) return mountWaiting(root, decodeURIComponent(path.slice("/waiting/".length)));
