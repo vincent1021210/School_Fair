@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>班級得來速</title>
+    <script>
+      var prefix = "/School_Fair";
+      var rest = location.pathname.indexOf(prefix) === 0
+        ? location.pathname.slice(prefix.length)
+        : location.pathname;
+      if (!rest || rest.charAt(0) !== "/") rest = "/" + rest;
+      location.replace(prefix + "/#" + rest + location.search);
+    </script>
+  </head>
+  <body>
+    <p>正在打開班級得來速…</p>
+  </body>
+</html>
