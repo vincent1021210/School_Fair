@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-02T20:24:29",
+  "updatedAt": "2026-12-02T20:24:39",
   "numbers": [
     {
       "number": "001",
-      "status": "可取餐",
+      "status": "已取餐",
       "items": "香酥雞排×1",
       "total": 60,
       "estimatedMinutes": 0
@@ -17,31 +17,31 @@
     },
     {
       "number": "003",
-      "status": "可取餐",
+      "status": "已取餐",
       "items": "炒泡麵×1",
       "total": 50,
       "estimatedMinutes": 0
     },
     {
       "number": "004",
-      "status": "製作中",
+      "status": "已取餐",
       "items": "炒泡麵×1",
       "total": 50,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 0
     },
     {
       "number": "005",
-      "status": "製作中",
+      "status": "已取餐",
       "items": "炒泡麵×1",
       "total": 50,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 0
     },
     {
       "number": "006",
-      "status": "製作中",
+      "status": "已取餐",
       "items": "炒泡麵×1",
       "total": 50,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 0
     }
   ]
 }
