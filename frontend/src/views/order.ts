@@ -65,12 +65,20 @@ export function mountOrder(root: HTMLElement): () => void {
       list.append(el("p", "message", "品項尚未匯入"));
     }
     visible.forEach((item) => {
+      const most = item.remaining == null ? 20 : Math.min(20, item.remaining);
+      if ((qty.get(item.id) ?? 0) > most) {
+        qty.set(item.id, most);
+        persist();
+      }
       const count = qty.get(item.id) ?? 0;
       const card = el("article", "menu-card");
       const info = el("div", "menu-info");
       const name = el("h2", "item-name", item.name);
       if (item.tag) name.append(el("span", "tag", item.tag));
       info.append(name, el("p", "price", `$${item.price}`));
+      if (item.remaining != null) {
+        info.append(el("p", "fine-print", item.remaining === 0 ? "已售完" : `剩 ${item.remaining} 份`));
+      }
       if (item.points?.length) info.append(el("p", "fine-print", item.points.join(" · ")));
       const controls = el("div", "qty");
       const minus = button("－", "qty-btn", () => {
@@ -81,11 +89,11 @@ export function mountOrder(root: HTMLElement): () => void {
       minus.disabled = count === 0;
       minus.setAttribute("aria-label", `減少${item.name}`);
       const plus = button("＋", "qty-btn", () => {
-        qty.set(item.id, Math.min(20, (qty.get(item.id) ?? 0) + 1));
+        qty.set(item.id, Math.min(most, (qty.get(item.id) ?? 0) + 1));
         persist();
         render();
       });
-      plus.disabled = count >= 20;
+      plus.disabled = count >= most;
       plus.setAttribute("aria-label", `增加${item.name}`);
       controls.append(minus, el("span", "qty-num", String(count)), plus);
       card.append(info, controls);
@@ -118,6 +126,6 @@ export function mountOrder(root: HTMLElement): () => void {
   };
 
   loadMenu();
-  const menuTimer = window.setInterval(loadMenu, 60_000);
+  const menuTimer = window.setInterval(loadMenu, 15_000);
   return () => window.clearInterval(menuTimer);
 }

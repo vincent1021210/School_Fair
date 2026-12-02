@@ -2,6 +2,7 @@ const SPREADSHEET_ID = "1dpzGutWsjvOU_yD2A0wen_Ht_acEPI1upcOnWhxBzQM";
 const FOOD = "食物";
 const LIVE = "及時名係";
 const KEPT = "留存名係";
+const LIMIT = "上限數量";
 const ORDER_HEADER = ["號碼", "點餐時間", "圖片代碼", "餐點明細", "金額", "是否拿餐"];
 
 function spreadsheet() {
@@ -32,23 +33,35 @@ function doPost(e) {
 }
 
 function readMenu() {
-  const values = sheet(FOOD).getDataRange().getValues();
+  const food = sheet(FOOD);
+  ensureLimitColumn(food);
+  const values = food.getDataRange().getValues();
   if (values.length < 2) return { items: [] };
   const header = values[0].map(String);
   const nameAt = header.indexOf("品項");
   const priceAt = header.indexOf("價格");
   const noteAt = header.indexOf("餐點內容");
+  const limitAt = header.indexOf(LIMIT);
   const items = [];
   for (let i = 1; i < values.length; i++) {
     const name = String(values[i][nameAt] || "").trim();
     if (!name) continue;
+    const limit = limitAt >= 0 ? String(values[i][limitAt]).trim() : "";
     items.push({
       name: name,
       price: Number(values[i][priceAt] || 0),
       note: noteAt >= 0 ? String(values[i][noteAt] || "") : "",
+      limit: limit === "" ? null : Number(limit),
     });
   }
   return { items: items };
+}
+
+function ensureLimitColumn(food) {
+  const width = Math.max(food.getLastColumn(), 1);
+  const header = food.getRange(1, 1, 1, width).getValues()[0].map(String);
+  if (header.indexOf(LIMIT) >= 0) return;
+  food.getRange(1, width + 1).setValue(LIMIT);
 }
 
 function readTable(name) {

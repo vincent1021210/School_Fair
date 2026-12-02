@@ -12,7 +12,7 @@ if TEMP_DB.exists():
 os.environ["ORDER_DB"] = str(TEMP_DB)
 os.environ["SHEET_SYNC"] = "0"
 
-from app import FEATURE_DIM, app  # noqa: E402
+from app import FEATURE_DIM, MENU, app  # noqa: E402
 
 
 def features(fill: float) -> list[float]:
@@ -102,6 +102,18 @@ def main() -> None:
     assert all(order["id"] != paid.json["id"] for order in remaining)
     assert client.get(f"/api/orders/by-number/{paid.json['number']}").status_code == 404
     assert client.post(f"/api/orders/{paid.json['id']}/pickup").status_code == 404
+
+    ice = next(item for item in MENU if item["id"] == "ice")
+    ice["limit"] = 2
+    two = client.post("/api/orders", json={"items": [{"id": "ice", "qty": 2}], "features": features(0.9)})
+    assert two.status_code == 201, two.json
+    sold_out = client.post("/api/orders", json={"items": [{"id": "ice", "qty": 1}], "features": features(0.95)})
+    assert sold_out.status_code == 409
+    assert "已售完" in sold_out.json["error"]
+    listed = {item["id"]: item for item in client.get("/api/menu").json["items"]}
+    assert listed["ice"]["remaining"] == 0
+    assert listed["cola"]["remaining"] is None
+    del ice["limit"]
 
     print("selftest ok")
 

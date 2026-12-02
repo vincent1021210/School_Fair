@@ -32,6 +32,8 @@ _sheet_lock = threading.Lock()
 _sheet_pull_guard = threading.Lock()
 _catalog_lock = threading.Lock()
 _sheet_items: list[dict] | None = None
+_kept_sold: dict[str, int] = {}
+_kept_codes: set[str] = set()
 _last_sheet_pull = 0.0
 
 FEATURE_VERSION = 1
@@ -351,6 +353,10 @@ def menu_from_sheet(payload: dict) -> list[dict]:
             price = int(float(price))
         except (TypeError, ValueError):
             price = 0
+        try:
+            limit = max(int(float(row["limit"])), 0) if row.get("limit") not in (None, "") else None
+        except (TypeError, ValueError):
+            limit = None
         items.append(
             {
                 "id": known.get(name, name),
@@ -358,9 +364,62 @@ def menu_from_sheet(payload: dict) -> list[dict]:
                 "price": price,
                 "tag": note,
                 "category": "food",
+                "limit": limit,
             }
         )
     return items
+
+
+def remember_kept(raw_orders: list, catalog: list[dict]) -> None:
+    global _kept_sold, _kept_codes
+    sold: dict[str, int] = {}
+    codes: set[str] = set()
+    for raw in raw_orders:
+        if not isinstance(raw, dict):
+            continue
+        code = str(raw.get("圖片代碼") or "").strip()
+        if code:
+            codes.add(code)
+        items, _ = items_from_sheet(raw.get("餐點明細"), raw.get("金額"), catalog)
+        for item in items:
+            sold[item["name"]] = sold.get(item["name"], 0) + int(item["qty"])
+    with _catalog_lock:
+        _kept_sold = sold
+        _kept_codes = codes
+
+
+def sold_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """留存名係已賣出的份數，加上本機剛點、還沒寫進留存名係的訂單。"""
+    with _catalog_lock:
+        sold = dict(_kept_sold)
+        codes = set(_kept_codes)
+    for row in conn.execute("SELECT items_json, image_code FROM orders").fetchall():
+        if row["image_code"] and row["image_code"] in codes:
+            continue
+        for item in json.loads(row["items_json"]):
+            sold[item["name"]] = sold.get(item["name"], 0) + int(item["qty"])
+    return sold
+
+
+def with_remaining(items: list[dict], sold: dict[str, int]) -> list[dict]:
+    result = []
+    for item in items:
+        limit = item.get("limit")
+        remaining = None if limit is None else max(int(limit) - sold.get(item["name"], 0), 0)
+        result.append({**item, "remaining": remaining})
+    return result
+
+
+def over_limit(items: list[dict], sold: dict[str, int]) -> str | None:
+    by_id = current_menu_by_id()
+    for item in items:
+        limit = by_id.get(item["id"], {}).get("limit")
+        if limit is None:
+            continue
+        left = max(int(limit) - sold.get(item["name"], 0), 0)
+        if item["qty"] > left:
+            return f"{item['name']} 已售完" if left == 0 else f"{item['name']} 只剩 {left} 份"
+    return None
 
 
 def remember_menu(items: list[dict]) -> None:
@@ -500,12 +559,16 @@ def pull_sheet_database() -> None:
         return
     menu_payload = fetch_sheet("menu")
     live_payload = fetch_sheet("live")
+    kept_payload = fetch_sheet("kept")
     items = menu_from_sheet(menu_payload)
     remember_menu(items)
     raw_orders = live_payload.get("orders")
     if not isinstance(raw_orders, list):
         raise RuntimeError("訂單格式不正確")
     apply_live_orders(raw_orders, items)
+    kept_orders = kept_payload.get("orders")
+    if isinstance(kept_orders, list):
+        remember_kept(kept_orders, items)
 
 
 def maybe_pull_sheet() -> None:
@@ -565,7 +628,13 @@ def health():
 @app.get("/api/menu")
 def menu():
     categories, items = current_catalog()
-    return jsonify({"categories": categories, "items": items})
+    with db_lock:
+        conn = connect()
+        try:
+            sold = sold_counts(conn)
+        finally:
+            conn.close()
+    return jsonify({"categories": categories, "items": with_remaining(items, sold)})
 
 
 def items_text(items: list[dict]) -> str:
@@ -615,6 +684,9 @@ def create_order():
     with db_lock:
         conn = connect()
         try:
+            sold_out = over_limit(items, sold_counts(conn))
+            if sold_out:
+                return jsonify({"error": sold_out}), 409
             ahead = conn.execute(
                 f"""
                 SELECT COUNT(*) AS n FROM orders

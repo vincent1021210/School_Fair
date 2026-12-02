@@ -10,6 +10,8 @@ export type MenuItem = {
   tag: string;
   category: string;
   points?: string[];
+  limit?: number | null;
+  remaining?: number | null;
 };
 
 export type OrderLine = {
