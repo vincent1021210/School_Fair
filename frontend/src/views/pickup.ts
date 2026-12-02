@@ -1,5 +1,5 @@
 import { pickupOrder } from "../api";
-import { el, go } from "../dom";
+import { el, goHome } from "../dom";
 import type { Order } from "../types";
 
 export function orderSummary(order: Order): string {
@@ -22,7 +22,7 @@ export function payAndPickup(order: Order, shell: HTMLElement, message: HTMLElem
       mask.append(card);
       shell.append(mask);
       sessionStorage.removeItem("currentNumber");
-      window.setTimeout(() => go("/"), 2000);
+      window.setTimeout(() => goHome(), 2000);
     })
     .catch((error: Error) => {
       message.textContent = error.message;

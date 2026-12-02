@@ -2,6 +2,7 @@ import { mountHome } from "./views/home";
 import { mountKitchen } from "./views/kitchen";
 import { mountManual } from "./views/manual";
 import { mountOrder } from "./views/order";
+import { mountPickupHome } from "./views/pickupHome";
 import { mountScan } from "./views/scan";
 import { mountWaiting } from "./views/waiting";
 
@@ -14,7 +15,8 @@ export function renderRoute(root: HTMLElement): Destroy {
   if (path === "/scan/lookup") return mountScan(root, "lookup");
   if (path === "/scan/pickup") return mountScan(root, "pickup");
   if (path === "/manual") return mountManual(root);
-  if (path === "/kitchen") return mountKitchen(root);
+  if (path === "/pickup") return mountPickupHome(root);
+  if (path === "/staff" || path === "/kitchen") return mountKitchen(root);
   if (path.startsWith("/waiting/")) return mountWaiting(root, decodeURIComponent(path.slice("/waiting/".length)));
   return mountHome(root);
 }

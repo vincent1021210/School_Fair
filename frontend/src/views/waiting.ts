@@ -1,5 +1,5 @@
 import { fetchByNumber } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, go, goHome } from "../dom";
 import type { Order } from "../types";
 import { payAndPickup } from "./pickup";
 
@@ -14,7 +14,7 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
 
   const shell = el("main", "screen");
   const header = el("header", "topbar");
-  header.append(button("返回首頁", "btn btn-small", () => go("/")), el("h1", "page-title", "候餐進度"));
+  header.append(button("返回首頁", "btn btn-small", () => goHome()), el("h1", "page-title", "候餐進度"));
   const body = el("section", "wait-body");
   const idleNote = el("p", "idle-note", "");
   const stay = button("我還在看，重新計時", "btn btn-ghost", () => {
@@ -51,8 +51,9 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
       el("p", "fine-print", "預估時間由伺服器每 60 秒更新一次；廚房改變狀態時，這頁約每 5 秒同步。"),
     );
     if (order.status === "ready") {
-      body.prepend(el("p", "ready-banner", "可以取餐了，請到櫃檯報出號碼"));
+      body.prepend(el("p", "ready-banner", "可以取餐了，請到拿餐櫃檯掃臉付錢"));
     }
+    if (sessionStorage.getItem("home") !== "/pickup") return;
     if (order.status === "ready") {
       body.append(button("付錢，拿餐", "btn btn-primary", () => payAndPickup(order, shell, pickupMessage)));
     } else if (order.status !== "done") {
@@ -83,7 +84,7 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
   timer = window.setInterval(() => {
     idle -= 1;
     if (idle <= 0) {
-      go("/");
+      goHome();
       return;
     }
     renderIdle();

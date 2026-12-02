@@ -1,7 +1,18 @@
 import { CLOUD_SHEET_URL, downloadDatabase, getApiBase, setApiBase } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, go, setHome } from "../dom";
+
+export function fullscreenButton(): HTMLButtonElement {
+  return button("全螢幕顯示", "text-link", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => undefined);
+    } else {
+      document.exitFullscreen().catch(() => undefined);
+    }
+  });
+}
 
 export function mountHome(root: HTMLElement): () => void {
+  setHome("/");
   const shell = el("main", "screen home");
   const hero = el("section", "hero");
   const logo = document.createElement("img");
@@ -19,7 +30,6 @@ export function mountHome(root: HTMLElement): () => void {
   actions.append(
     button("開始點餐", "btn btn-primary", () => go("/order")),
     button("查詢號碼 / 取餐進度", "btn btn-secondary", () => go("/scan/lookup")),
-    button("付錢，拿餐", "btn btn-primary", () => go("/scan/pickup")),
     button("手動輸入號碼", "btn btn-ghost", () => go("/manual")),
     button("資料庫", "btn btn-ghost", () => openDatabaseChoice(shell)),
   );
@@ -30,15 +40,7 @@ export function mountHome(root: HTMLElement): () => void {
   });
 
   const footer = el("footer", "staff-row");
-  footer.append(button("工作人員：即時明細", "text-link", () => go("/kitchen")));
-  const fullscreen = button("全螢幕顯示", "text-link", () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => undefined);
-    } else {
-      document.exitFullscreen().catch(() => undefined);
-    }
-  });
-  footer.append(fullscreen);
+  footer.append(fullscreenButton());
 
   shell.append(hero, actions, notes, footer);
   root.append(shell);

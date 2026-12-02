@@ -1,5 +1,5 @@
 import { fetchMenu } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, go, goHome } from "../dom";
 import type { DraftLine, MenuCategory, MenuItem } from "../types";
 
 const DRAFT_KEY = "draftOrder";
@@ -26,7 +26,7 @@ export function mountOrder(root: HTMLElement): () => void {
   const shell = el("main", "screen");
   const header = el("header", "topbar");
   header.append(
-    button("返回", "btn btn-small", () => go("/")),
+    button("返回", "btn btn-small", () => goHome()),
     el("h1", "page-title", "選擇餐點"),
   );
   const tabs = el("div", "category-tabs");

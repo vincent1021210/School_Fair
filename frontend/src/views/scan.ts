@@ -1,5 +1,5 @@
 import { createOrder, lookupByFeatures } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, go, goHome } from "../dom";
 import { startCamera, stopCamera } from "../mediapipe/camera";
 import { detectFace, disposeFaceLandmarker, getFaceLandmarker, meshConnections } from "../mediapipe/faceLandmarker";
 import { averageFeatures, computeFeatures, isFacingCamera, isStable } from "../mediapipe/featureProcessor";
@@ -29,7 +29,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
   const shell = el("main", "screen scan-screen");
   const header = el("header", "topbar");
   header.append(
-    button("返回", "btn btn-small", () => go(mode === "register" ? "/order" : "/")),
+    button("返回", "btn btn-small", () => (mode === "register" ? go("/order") : goHome())),
     el("h1", "page-title", TITLES[mode]),
   );
   const stage = el("div", "stage");
@@ -115,14 +115,14 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
           dialog("找不到要領的餐", "請再掃一次，或改用號碼拿餐", [
             scanAgain,
             button("改用號碼拿餐", "btn btn-primary", () => go("/manual")),
-            button("返回首頁", "btn btn-ghost", () => go("/")),
+            button("返回首頁", "btn btn-ghost", () => goHome()),
           ]);
           return;
         }
         dialog(result.ambiguous ? "無法確定是哪一筆" : "查無您的點餐紀錄", result.message || "請問是否要開始點餐？", [
           button("立即點餐", "btn btn-primary", () => go("/order")),
           scanAgain,
-          button("返回首頁", "btn btn-ghost", () => go("/")),
+          button("返回首頁", "btn btn-ghost", () => goHome()),
         ]);
         return;
       }
@@ -144,7 +144,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
           pick.disabled = order.status !== "ready";
           row?.append(pick);
         });
-        row?.append(button("返回首頁", "btn btn-ghost", () => go("/")));
+        row?.append(button("返回首頁", "btn btn-ghost", () => goHome()));
         card.append(message);
         return;
       }
@@ -156,7 +156,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
         const order = orders[0];
         dialog("已找到您的訂單！", `您是 #${order.number} 號，前方還需要等待 ${order.ahead} 位`, [
           button("查看餐點與倒數進度", "btn btn-primary", () => openOrder(order.number)),
-          button("返回首頁", "btn btn-ghost", () => go("/")),
+          button("返回首頁", "btn btn-ghost", () => goHome()),
         ]);
         return;
       }
@@ -165,7 +165,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
         `同一張臉有 ${orders.length} 筆未取餐：${orders.map((order) => `#${order.number}`).join("、")}`,
         [
           ...orders.map((order) => button(`查看 #${order.number}`, "btn btn-primary", () => openOrder(order.number))),
-          button("返回首頁", "btn btn-ghost", () => go("/")),
+          button("返回首頁", "btn btn-ghost", () => goHome()),
         ],
       );
     } catch (error) {

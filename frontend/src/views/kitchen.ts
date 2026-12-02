@@ -1,12 +1,13 @@
 import { clearLiveOrders, fetchOrders, removeLiveOrder, updateStatus } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, setHome } from "../dom";
 import type { Order } from "../types";
 
 export function mountKitchen(root: HTMLElement): () => void {
   let timer = 0;
   const shell = el("main", "screen");
   const header = el("header", "topbar");
-  header.append(button("返回首頁", "btn btn-small", () => go("/")), el("h1", "page-title", "即時明細"));
+  setHome("/staff");
+  header.append(el("h1", "page-title", "工作人員：即時明細"));
   const tools = el("div", "inline-actions");
   const notice = el("p", "fine-print", "這頁跟試算表「及時名係」相同。單獨刪除和全部刪除都只清即時明細，留存名係會保留。");
   const list = el("div", "kitchen-list");

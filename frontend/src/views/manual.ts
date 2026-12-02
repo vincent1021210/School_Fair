@@ -1,10 +1,10 @@
 import { fetchByNumber } from "../api";
-import { button, el, go } from "../dom";
+import { button, el, go, goHome } from "../dom";
 
 export function mountManual(root: HTMLElement): () => void {
   const shell = el("main", "screen narrow");
   const header = el("header", "topbar");
-  header.append(button("返回", "btn btn-small", () => go("/")), el("h1", "page-title", "手動輸入號碼"));
+  header.append(button("返回", "btn btn-small", () => goHome()), el("h1", "page-title", "手動輸入號碼"));
   const form = el("form", "manual-form");
   const input = document.createElement("input");
   input.className = "number-input";
