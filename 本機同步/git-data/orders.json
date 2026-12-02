@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-02T21:32:12",
+  "updatedAt": "2026-12-03T07:31:24",
   "numbers": [
     {
       "number": "001",
-      "status": "可取餐",
+      "status": "製作中",
       "items": "炒泡麵×20",
       "total": 1000,
-      "estimatedMinutes": 0
+      "estimatedMinutes": 2
     }
   ]
 }
