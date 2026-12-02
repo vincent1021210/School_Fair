@@ -3,7 +3,7 @@ import { button, el, go, goHome } from "../dom";
 import type { Order } from "../types";
 import { payAndPickup } from "./pickup";
 
-const IDLE_SECONDS = 30;
+const IDLE_SECONDS = 10;
 const POLL_MS = 5000;
 
 export function mountWaiting(root: HTMLElement, number: string): () => void {
