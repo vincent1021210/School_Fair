@@ -1,4 +1,3 @@
-import { CLOUD_SHEET_URL, downloadDatabase, getApiBase, setApiBase } from "../api";
 import { button, el, go, setHome } from "../dom";
 
 export function fullscreenButton(): HTMLButtonElement {
@@ -30,8 +29,6 @@ export function mountHome(root: HTMLElement): () => void {
   actions.append(
     button("開始點餐", "btn btn-primary", () => go("/order")),
     button("查詢號碼 / 取餐進度", "btn btn-secondary", () => go("/scan/lookup")),
-    button("手動輸入號碼", "btn btn-ghost", () => go("/manual")),
-    button("資料庫", "btn btn-ghost", () => openDatabaseChoice(shell)),
   );
 
   const notes = el("ul", "note-list");
@@ -45,44 +42,4 @@ export function mountHome(root: HTMLElement): () => void {
   shell.append(hero, actions, notes, footer);
   root.append(shell);
   return () => undefined;
-}
-
-function openDatabaseChoice(shell: HTMLElement): void {
-  const mask = el("div", "modal");
-  const card = el("section", "modal-card");
-  const input = document.createElement("input");
-  input.className = "server-input";
-  input.placeholder = "後端網址，例如 http://192.168.1.135:5000";
-  input.value = getApiBase();
-  input.setAttribute("aria-label", "後端網址");
-  const message = el("p", "message", "");
-  const close = () => mask.remove();
-  card.append(
-    el("h2", "", "資料庫"),
-    el("p", "", "可以下載這台伺服器上的訂單資料庫，或改開雲端試算表。"),
-    input,
-    message,
-    el("div", "modal-actions"),
-  );
-  const actions = card.querySelector(".modal-actions");
-  actions?.append(
-    button("下載本機資料庫", "btn btn-primary", () => {
-      setApiBase(input.value);
-      message.textContent = "正在下載…";
-      downloadDatabase()
-        .then(() => {
-          message.textContent = "已開始下載 orders.db";
-        })
-        .catch((error: Error) => {
-          message.textContent = error.message;
-        });
-    }),
-    button("使用雲端試算表", "btn btn-secondary", () => {
-      window.open(CLOUD_SHEET_URL, "_blank", "noopener");
-      close();
-    }),
-    button("關閉", "btn btn-ghost", close),
-  );
-  mask.append(card);
-  shell.append(mask);
 }
