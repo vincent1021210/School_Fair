@@ -57,12 +57,12 @@ function orderedAt(order: Order): string {
 }
 
 function renderOrder(order: Order, reload: () => void, notice: HTMLElement): HTMLElement {
-  const pickedUp = order.status === "done";
+  const cooking = order.status === "preparing" || order.status === "pending";
   const card = el("article", "kitchen-card");
   const title = el("div", "kitchen-title");
   title.append(
     el("strong", "", `#${order.number}`),
-    el("span", `badge status-${order.status}`, pickedUp ? "已拿餐" : "未拿餐"),
+    el("span", `badge status-${order.status}`, order.status === "done" ? "已拿餐" : cooking ? "製作中" : "待取餐"),
   );
   const lines = el("p", "kitchen-items", order.items.map((item) => `${item.name}×${item.qty}`).join("、"));
   const meta = el(
@@ -71,10 +71,10 @@ function renderOrder(order: Order, reload: () => void, notice: HTMLElement): HTM
     `點餐時間 ${orderedAt(order)}　圖片代碼 ${order.imageCode || "無"}　金額 $${order.total}`,
   );
   const actions = el("div", "inline-actions");
-  if (!pickedUp) {
+  if (cooking) {
     actions.append(
-      button("標為已拿餐", "btn btn-small", () => {
-        updateStatus(order.id, "done").then(reload).catch((error: Error) => {
+      button("製作完成待取餐", "btn btn-small", () => {
+        updateStatus(order.id, "ready").then(reload).catch((error: Error) => {
           notice.textContent = error.message;
         });
       }),
