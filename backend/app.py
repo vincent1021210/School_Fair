@@ -39,6 +39,9 @@ FEATURE_DIM = 16
 MINUTES_PER_AHEAD = 2
 BASE_PREP_MINUTES = 2
 MATCH_THRESHOLD = 0.10
+LOOSE_THRESHOLD = 0.22
+# 嘴巴開合、左右轉頭、深度估計會隨姿勢變動，權重調低。
+FEATURE_WEIGHTS = [1.0, 0.3, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.3, 0.3, 0.3, 1.0, 0.3]
 DECAY_INTERVAL_SEC = 60
 
 # 製作中、待取餐可被掃臉找回；可取餐仍未取走，一併納入，避免倒數結束後反而查不到。
@@ -268,7 +271,7 @@ def normalize_items(payload: dict) -> tuple[list[dict], int]:
 
 
 def distance(left: list[float], right: list[float]) -> float:
-    return math.sqrt(sum((a - b) ** 2 for a, b in zip(left, right)))
+    return math.sqrt(sum(w * (a - b) ** 2 for w, a, b in zip(FEATURE_WEIGHTS, left, right)))
 
 
 def apply_decay(extra_steps: int = 0) -> int:
@@ -689,14 +692,17 @@ def lookup_order():
                     continue
                 scored.append((distance(features, [float(v) for v in stored]), row))
             scored.sort(key=lambda item: item[0])
-            if not scored or scored[0][0] > MATCH_THRESHOLD:
-                return jsonify({"matched": False})
+            nearest = round(scored[0][0], 3) if scored else None
+            app.logger.warning("掃臉比對 最近距離=%s 筆數=%d", nearest, len(scored))
+            if not scored or scored[0][0] > LOOSE_THRESHOLD:
+                return jsonify({"matched": False, "nearest": nearest})
             best_distance, best_row = scored[0]
+            limit = MATCH_THRESHOLD if best_distance <= MATCH_THRESHOLD else LOOSE_THRESHOLD
             best_features = [float(value) for value in json.loads(best_row["features_json"])]
             matched_rows = []
             for dist, row in scored:
                 stored = [float(value) for value in json.loads(row["features_json"])]
-                same_face = dist <= MATCH_THRESHOLD or distance(stored, best_features) <= MATCH_THRESHOLD
+                same_face = dist <= limit or distance(stored, best_features) <= limit
                 if same_face:
                     matched_rows.append(row)
             matched_rows.sort(key=lambda row: row["number"])
@@ -704,6 +710,7 @@ def lookup_order():
             return jsonify(
                 {
                     "matched": True,
+                    "loose": best_distance > MATCH_THRESHOLD,
                     "distance": round(best_distance, 5),
                     "order": serialize_order(conn, best_row),
                     "orders": orders,

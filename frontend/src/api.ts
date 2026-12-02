@@ -70,6 +70,8 @@ export function createOrder(input: {
 
 export function lookupByFeatures(features: number[]): Promise<{
   matched: boolean;
+  loose?: boolean;
+  nearest?: number | null;
   ambiguous?: boolean;
   message?: string;
   distance?: number;

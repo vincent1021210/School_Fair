@@ -106,8 +106,22 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
       const result = await lookupByFeatures(features);
       const orders = result.orders?.length ? result.orders : result.order ? [result.order] : [];
       if (!result.matched || orders.length === 0) {
+        const scanAgain = button("再掃一次", "btn btn-secondary", () => {
+          shell.querySelectorAll(".modal").forEach((node) => node.remove());
+          samples.length = 0;
+          busy = false;
+        });
+        if (mode === "pickup") {
+          dialog("找不到要領的餐", "請再掃一次，或改用號碼拿餐", [
+            scanAgain,
+            button("改用號碼拿餐", "btn btn-primary", () => go("/manual")),
+            button("返回首頁", "btn btn-ghost", () => go("/")),
+          ]);
+          return;
+        }
         dialog(result.ambiguous ? "無法確定是哪一筆" : "查無您的點餐紀錄", result.message || "請問是否要開始點餐？", [
           button("立即點餐", "btn btn-primary", () => go("/order")),
+          scanAgain,
           button("返回首頁", "btn btn-ghost", () => go("/")),
         ]);
         return;
@@ -115,7 +129,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
       if (mode === "pickup") {
         const card = dialog(
           orders.length === 1 ? "已找到您的訂單！" : `找到您的 ${orders.length} 筆訂單`,
-          "請付錢後按下要領的那一筆",
+          result.loose ? "比對不是很確定，請確認號碼和餐點是你的，付錢後按下要領的那一筆" : "請付錢後按下要領的那一筆",
           [],
         );
         const message = el("p", "message", "");

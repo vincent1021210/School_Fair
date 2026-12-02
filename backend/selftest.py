@@ -45,8 +45,16 @@ def main() -> None:
     assert found.json["order"]["number"] == "001"
     assert [item["number"] for item in found.json["orders"]] == ["001"]
 
+    assert found.json["loose"] is False
+
+    loose = client.post("/api/orders/lookup", json={"features": features(0.24)})
+    assert loose.json["matched"] is True
+    assert loose.json["loose"] is True
+    assert [item["number"] for item in loose.json["orders"]] == ["001"]
+
     missed = client.post("/api/orders/lookup", json={"features": features(0.8)})
     assert missed.json["matched"] is False
+    assert missed.json["nearest"] > 0.22
 
     second = client.post(
         "/api/orders",
