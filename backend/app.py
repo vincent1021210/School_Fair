@@ -58,8 +58,8 @@ STATUS_LABELS = {
 
 CATEGORIES = [
     {"id": "food", "name": "食物"},
-    {"id": "live", "name": "及時名係"},
-    {"id": "kept", "name": "留存名係"},
+    {"id": "live", "name": "即時明細"},
+    {"id": "kept", "name": "留存明細"},
 ]
 
 MENU = [
@@ -771,7 +771,7 @@ def list_orders():
 
 @app.delete("/api/orders/<int:order_id>")
 def delete_order(order_id: int):
-    """從及時名係移出這一筆。留存名係不刪。"""
+    """從即時明細移出這一筆。留存明細不刪。"""
     with db_lock:
         conn = connect()
         try:
@@ -785,8 +785,8 @@ def delete_order(order_id: int):
         try:
             post_sheet({"action": "delete", "number": body["number"], "imageCode": body["imageCode"]})
         except Exception:
-            app.logger.exception("刪除及時名係失敗")
-            return jsonify({"error": "試算表上的即時明細還沒刪掉。請先部署新版後端，或直接在「及時名係」刪除該列。"}), 502
+            app.logger.exception("刪除即時明細失敗")
+            return jsonify({"error": "試算表上的即時明細還沒刪掉。請先部署新版後端，或直接在「即時明細」刪除該列。"}), 502
     with db_lock:
         conn = connect()
         try:
@@ -799,7 +799,7 @@ def delete_order(order_id: int):
 
 @app.post("/api/orders/<int:order_id>/pickup")
 def pickup_order(order_id: int):
-    """顧客付錢拿餐：留存名係標成已拿餐，及時名係和本機刪掉這一筆。"""
+    """顧客付錢拿餐：留存明細標成已拿餐，即時明細和本機刪掉這一筆。"""
     with db_lock:
         conn = connect()
         try:
@@ -884,8 +884,8 @@ def clear_live_sheet() -> tuple[bool, str]:
     try:
         post_sheet({"action": "delete", "all": True})
     except Exception:
-        app.logger.exception("清除及時名係失敗")
-        return False, "全部刪不掉，是因為試算表後端還沒有刪除功能。請先部署新版本。留存名係不會刪。"
+        app.logger.exception("清除即時明細失敗")
+        return False, "全部刪不掉，是因為試算表後端還沒有刪除功能。請先部署新版本。留存明細不會刪。"
     return True, ""
 
 

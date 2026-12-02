@@ -23,7 +23,7 @@ def main() -> None:
     client = app.test_client()
     menu = client.get("/api/menu")
     assert menu.status_code == 200
-    assert [item["name"] for item in menu.json["categories"]] == ["食物", "及時名係", "留存名係"]
+    assert [item["name"] for item in menu.json["categories"]] == ["食物", "即時明細", "留存明細"]
     assert len(menu.json["items"]) >= 1
     assert all(item["category"] == "food" for item in menu.json["items"])
 

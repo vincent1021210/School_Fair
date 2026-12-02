@@ -9,12 +9,12 @@ export function mountKitchen(root: HTMLElement): () => void {
   setHome("/staff");
   header.append(el("h1", "page-title", "工作人員：即時明細"));
   const tools = el("div", "inline-actions");
-  const notice = el("p", "fine-print", "這頁跟試算表「及時名係」相同。單獨刪除和全部刪除都只清即時明細，留存名係會保留。");
+  const notice = el("p", "fine-print", "這頁跟試算表「即時明細」相同。單獨刪除和全部刪除都只清即時明細，留存明細會保留。");
   const list = el("div", "kitchen-list");
   tools.append(
     button("重新整理", "btn btn-small", () => void load()),
     button("全部刪除", "btn btn-ghost", () => {
-      if (!confirm("確定刪除及時名係的全部明細？留存名係會保留。")) return;
+      if (!confirm("確定刪除全部即時明細？留存明細會保留。")) return;
       clearLiveOrders().then(load).catch((error: Error) => {
         notice.textContent = error.message;
       });
@@ -29,7 +29,7 @@ export function mountKitchen(root: HTMLElement): () => void {
         list.replaceChildren();
         const live = [...orders].sort((left, right) => left.number.localeCompare(right.number));
         if (live.length === 0) {
-          list.append(el("p", "message", "及時名係目前沒有明細"));
+          list.append(el("p", "message", "目前沒有即時明細"));
           return;
         }
         live.forEach((order) => list.append(renderOrder(order, load, notice)));
@@ -83,7 +83,7 @@ function renderOrder(order: Order, reload: () => void, notice: HTMLElement): HTM
   }
   actions.append(
     button("單獨刪除", "btn btn-ghost", () => {
-      if (!confirm(`確定單獨刪除 #${order.number}？留存名係會保留。`)) return;
+      if (!confirm(`確定單獨刪除 #${order.number}？留存明細會保留。`)) return;
       removeLiveOrder(order.id).then(reload).catch((error: Error) => {
         notice.textContent = error.message;
       });
