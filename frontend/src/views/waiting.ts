@@ -53,8 +53,10 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
     if (order.status === "ready") {
       body.prepend(el("p", "ready-banner", "可以取餐了，請到櫃檯報出號碼"));
     }
-    if (order.status !== "done") {
+    if (order.status === "ready") {
       body.append(button("付錢，拿餐", "btn btn-primary", () => payAndPickup(order, shell, pickupMessage)));
+    } else if (order.status !== "done") {
+      body.append(el("p", "fine-print", "餐點做好後，這裡會出現「付錢，拿餐」"));
     }
   };
 

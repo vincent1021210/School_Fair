@@ -808,6 +808,8 @@ def pickup_order(order_id: int):
                 return jsonify({"error": "找不到訂單"}), 404
             if row["status"] == "done":
                 return jsonify({"error": "這筆已經拿過餐了"}), 409
+            if row["status"] != "ready":
+                return jsonify({"error": f"#{row['number']} 還在製作中，做好後才能拿餐"}), 409
             body = serialize_order(conn, row)
         finally:
             conn.close()

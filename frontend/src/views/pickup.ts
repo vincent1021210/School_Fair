@@ -8,7 +8,10 @@ export function orderSummary(order: Order): string {
 }
 
 export function payAndPickup(order: Order, shell: HTMLElement, message: HTMLElement): void {
-  if (order.status !== "ready" && !confirm(`#${order.number} 餐點還在製作中，確定要拿？`)) return;
+  if (order.status !== "ready") {
+    message.textContent = `#${order.number} 還在製作中，做好後才能拿餐`;
+    return;
+  }
   message.textContent = "正在完成拿餐…";
   pickupOrder(order.id)
     .then(() => {

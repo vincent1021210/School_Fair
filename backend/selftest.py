@@ -91,6 +91,10 @@ def main() -> None:
         json={"items": [{"id": "cola", "qty": 1}], "features": features(0.7)},
     )
     assert paid.status_code == 201
+    early = client.post(f"/api/orders/{paid.json['id']}/pickup")
+    assert early.status_code == 409
+    assert client.get(f"/api/orders/by-number/{paid.json['number']}").status_code == 200
+    client.patch(f"/api/orders/{paid.json['id']}/status", json={"status": "ready"})
     picked = client.post(f"/api/orders/{paid.json['id']}/pickup")
     assert picked.status_code == 200, picked.json
     assert picked.json["number"] == paid.json["number"]

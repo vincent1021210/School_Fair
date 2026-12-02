@@ -136,7 +136,13 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
         const row = card.querySelector(".modal-actions");
         orders.forEach((order) => {
           card.insertBefore(el("p", "", orderSummary(order)), row);
-          row?.append(button(`確認付錢並拿餐 #${order.number}`, "btn btn-primary", () => payAndPickup(order, shell, message)));
+          const pick = button(
+            order.status === "ready" ? `確認付錢並拿餐 #${order.number}` : `#${order.number} 製作中，還不能拿`,
+            "btn btn-primary",
+            () => payAndPickup(order, shell, message),
+          );
+          pick.disabled = order.status !== "ready";
+          row?.append(pick);
         });
         row?.append(button("返回首頁", "btn btn-ghost", () => go("/")));
         card.append(message);
