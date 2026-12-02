@@ -5,10 +5,14 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
+import secrets
 import sqlite3
 import tempfile
 import threading
 import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_file
@@ -17,6 +21,18 @@ from flask_cors import CORS
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = Path(os.environ.get("ORDER_DB", str(DATA_DIR / "orders.db")))
+SHEET_WEBAPP = (
+    "https://script.google.com/macros/s/"
+    "AKfycbxPKVrWr8lkGI2FNFlijSLfEVZT73L0_VckDX3miZGhkLNlXQGNpvdssfpH1loSS0p0Rg/exec"
+)
+SHEET_SYNC = os.environ.get("SHEET_SYNC", "1") != "0"
+SHEET_PULL_SEC = 20
+TAIPEI = timezone(timedelta(hours=8))
+_sheet_lock = threading.Lock()
+_sheet_pull_guard = threading.Lock()
+_catalog_lock = threading.Lock()
+_sheet_items: list[dict] | None = None
+_last_sheet_pull = 0.0
 
 FEATURE_VERSION = 1
 FEATURE_DIM = 16
@@ -58,7 +74,12 @@ MENU_FILE = BASE_DIR.parent / "本機同步" / "menu.json"
 
 
 def current_catalog() -> tuple[list[dict], list[dict]]:
-    """網頁每次讀菜單時，優先使用電腦上同步程式寫入的 menu.json。"""
+    """已從試算表讀到菜單時，以試算表為準；否則用上次存下的 menu.json。"""
+    with _catalog_lock:
+        if _sheet_items is not None:
+            return CATEGORIES, _sheet_items
+    if not SHEET_SYNC:
+        return CATEGORIES, MENU
     if MENU_FILE.exists():
         try:
             saved = json.loads(MENU_FILE.read_text(encoding="utf-8"))
@@ -68,7 +89,7 @@ def current_catalog() -> tuple[list[dict], list[dict]]:
                 return categories, items
         except (OSError, json.JSONDecodeError):
             pass
-    return CATEGORIES, MENU
+    return CATEGORIES, []
 
 
 def current_menu_by_id() -> dict[str, dict]:
@@ -118,14 +139,47 @@ def init_db() -> None:
                     "INSERT INTO meta (key, value) VALUES ('last_decay', ?)",
                     (str(time.time()),),
                 )
+            ensure_image_codes(conn)
             conn.commit()
         finally:
             conn.close()
 
 
+def ensure_image_codes(conn: sqlite3.Connection) -> None:
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(orders)")}
+    if "image_code" not in columns:
+        conn.execute("ALTER TABLE orders ADD COLUMN image_code TEXT")
+    missing = conn.execute(
+        "SELECT id FROM orders WHERE image_code IS NULL OR image_code = ''"
+    ).fetchall()
+    for row in missing:
+        conn.execute(
+            "UPDATE orders SET image_code = ? WHERE id = ?",
+            (new_image_code(conn), row["id"]),
+        )
+
+
+def new_image_code(conn: sqlite3.Connection) -> str:
+    while True:
+        code = secrets.token_hex(3).upper()
+        taken = conn.execute("SELECT 1 FROM orders WHERE image_code = ?", (code,)).fetchone()
+        if taken is None:
+            return code
+
+
+def canonical_number(value: object) -> str:
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit()).lstrip("0")
+    if not digits:
+        return ""
+    return f"{int(digits):03d}"
+
+
 def next_number(conn: sqlite3.Connection) -> str:
-    row = conn.execute("SELECT number FROM orders ORDER BY id DESC LIMIT 1").fetchone()
-    current = int(row["number"]) if row else 0
+    current = 0
+    for row in conn.execute("SELECT number FROM orders"):
+        digits = "".join(ch for ch in str(row["number"]) if ch.isdigit())
+        if digits:
+            current = max(current, int(digits))
     return f"{current + 1:03d}"
 
 
@@ -144,6 +198,7 @@ def serialize_order(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
         "number": row["number"],
+        "imageCode": row["image_code"],
         "items": json.loads(row["items_json"]),
         "total": row["total"],
         "status": row["status"],
@@ -263,6 +318,212 @@ def maybe_decay() -> None:
     apply_decay(0)
 
 
+def fetch_sheet(action: str) -> dict:
+    sheet_request = urllib.request.Request(
+        f"{SHEET_WEBAPP}?action={action}",
+        headers={"User-Agent": "school-fair"},
+    )
+    with urllib.request.urlopen(sheet_request, timeout=40) as response:
+        parsed = json.loads(response.read().decode("utf-8", "replace"))
+    if not isinstance(parsed, dict) or parsed.get("error"):
+        raise RuntimeError(str(parsed))
+    return parsed
+
+
+def menu_from_sheet(payload: dict) -> list[dict]:
+    raw_items = payload.get("items")
+    if not isinstance(raw_items, list):
+        raise RuntimeError("菜單格式不正確")
+    known = {item["name"]: item["id"] for item in MENU}
+    items = []
+    for row in raw_items:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("name") or "").strip()
+        if not name:
+            continue
+        note = str(row.get("note") or "").strip()
+        price = row.get("price") or 0
+        try:
+            price = int(float(price))
+        except (TypeError, ValueError):
+            price = 0
+        items.append(
+            {
+                "id": known.get(name, name),
+                "name": name,
+                "price": price,
+                "tag": note,
+                "category": "food",
+            }
+        )
+    return items
+
+
+def remember_menu(items: list[dict]) -> None:
+    global _sheet_items
+    with _catalog_lock:
+        _sheet_items = items
+    saved = {"updatedAt": datetime.now().isoformat(timespec="seconds"), "source": "Google 試算表", "categories": CATEGORIES, "items": items}
+    MENU_FILE.parent.mkdir(parents=True, exist_ok=True)
+    MENU_FILE.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def parse_sheet_time(value: object) -> float | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+            try:
+                return datetime.strptime(text, fmt).replace(tzinfo=timezone.utc).timestamp()
+            except ValueError:
+                continue
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S"):
+        try:
+            return datetime.strptime(text, fmt).replace(tzinfo=TAIPEI).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def items_from_sheet(label: object, total: object, catalog: list[dict]) -> tuple[list[dict], int]:
+    try:
+        amount = int(float(total or 0))
+    except (TypeError, ValueError):
+        amount = 0
+    by_name = {item["name"]: item for item in catalog}
+    parsed = []
+    for piece in re.split(r"[、,，]", str(label or "")):
+        piece = piece.strip()
+        if not piece:
+            continue
+        match = re.fullmatch(r"(.+?)\s*[×xX*]\s*(\d+)", piece)
+        if match:
+            name, qty = match.group(1).strip(), int(match.group(2))
+        else:
+            name, qty = piece, 1
+        menu_item = by_name.get(name)
+        price = int(menu_item["price"]) if menu_item else 0
+        parsed.append(
+            {
+                "id": menu_item["id"] if menu_item else name,
+                "name": name,
+                "price": price,
+                "qty": qty,
+                "lineTotal": price * qty,
+            }
+        )
+    if not parsed:
+        parsed = [{"id": "sheet", "name": str(label or "餐點"), "price": amount, "qty": 1, "lineTotal": amount}]
+    elif amount and sum(item["lineTotal"] for item in parsed) == 0 and len(parsed) == 1:
+        parsed[0]["lineTotal"] = amount
+        parsed[0]["price"] = amount // max(int(parsed[0]["qty"]), 1)
+    return parsed, amount
+
+
+def apply_live_orders(raw_orders: list, catalog: list[dict]) -> None:
+    now = time.time()
+    with db_lock:
+        conn = connect()
+        try:
+            local = conn.execute("SELECT * FROM orders").fetchall()
+            by_code = {row["image_code"]: row for row in local if row["image_code"]}
+            by_number = {canonical_number(row["number"]): row for row in local}
+            seen: set[int] = set()
+            for raw in raw_orders:
+                if not isinstance(raw, dict):
+                    continue
+                number = canonical_number(raw.get("號碼"))
+                code = str(raw.get("圖片代碼") or "").strip()
+                if not number and not code:
+                    continue
+                row = by_code.get(code) if code else None
+                if row is None and number:
+                    row = by_number.get(number)
+                picked = str(raw.get("是否拿餐") or "").strip() == "是"
+                items, total = items_from_sheet(raw.get("餐點明細"), raw.get("金額"), catalog)
+                created = parse_sheet_time(raw.get("點餐時間"))
+                items_json = json.dumps(items, ensure_ascii=False)
+                if row is None:
+                    status = "done" if picked else "preparing"
+                    minutes = 0 if picked else BASE_PREP_MINUTES
+                    stored_number = number or next_number(conn)
+                    conn.execute(
+                        """
+                        INSERT INTO orders (
+                            number, items_json, total, features_json, feature_version,
+                            status, estimated_minutes, created_at, updated_at, image_code
+                        ) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)
+                        """,
+                        (stored_number, items_json, total, status, minutes, created or now, now, code or None),
+                    )
+                    continue
+                seen.add(row["id"])
+                status = "done" if picked else row["status"]
+                minutes = 0 if picked else row["estimated_minutes"]
+                if not picked and row["status"] == "done" and now - float(row["updated_at"]) > 45:
+                    status = "ready"
+                    minutes = 0
+                conn.execute(
+                    """
+                    UPDATE orders
+                    SET number = ?, items_json = ?, total = ?, status = ?,
+                        estimated_minutes = ?, created_at = ?, image_code = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        number or row["number"],
+                        items_json,
+                        total,
+                        status,
+                        minutes,
+                        created or row["created_at"],
+                        code or row["image_code"],
+                        row["id"],
+                    ),
+                )
+            for row in local:
+                if row["id"] in seen or now - float(row["created_at"]) < 90:
+                    continue
+                conn.execute("DELETE FROM orders WHERE id = ?", (row["id"],))
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def pull_sheet_database() -> None:
+    if not SHEET_SYNC:
+        return
+    menu_payload = fetch_sheet("menu")
+    live_payload = fetch_sheet("live")
+    items = menu_from_sheet(menu_payload)
+    remember_menu(items)
+    raw_orders = live_payload.get("orders")
+    if not isinstance(raw_orders, list):
+        raise RuntimeError("訂單格式不正確")
+    apply_live_orders(raw_orders, items)
+
+
+def maybe_pull_sheet() -> None:
+    global _last_sheet_pull
+    if not SHEET_SYNC or time.time() - _last_sheet_pull < SHEET_PULL_SEC:
+        return
+    if not _sheet_pull_guard.acquire(blocking=False):
+        return
+    _last_sheet_pull = time.time()
+
+    def work() -> None:
+        try:
+            pull_sheet_database()
+        except Exception:
+            app.logger.exception("試算表讀取失敗")
+        finally:
+            _sheet_pull_guard.release()
+
+    threading.Thread(target=work, name="sheet-pull", daemon=True).start()
+
+
 def scheduler_loop() -> None:
     while True:
         time.sleep(5)
@@ -270,6 +531,10 @@ def scheduler_loop() -> None:
             maybe_decay()
         except Exception:
             app.logger.exception("等待時間更新失敗")
+        try:
+            maybe_pull_sheet()
+        except Exception:
+            app.logger.exception("試算表讀取失敗")
 
 
 def start_scheduler() -> None:
@@ -300,6 +565,40 @@ def menu():
     return jsonify({"categories": categories, "items": items})
 
 
+def items_text(items: list[dict]) -> str:
+    return "、".join(f"{item['name']}×{item['qty']}" for item in items)
+
+
+def post_sheet(payload: dict) -> dict:
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    sheet_request = urllib.request.Request(
+        SHEET_WEBAPP,
+        data=data,
+        headers={"Content-Type": "application/json", "User-Agent": "school-fair"},
+        method="POST",
+    )
+    with _sheet_lock:
+        with urllib.request.urlopen(sheet_request, timeout=30) as response:
+            body = response.read().decode("utf-8", "replace")
+    parsed = json.loads(body)
+    if not isinstance(parsed, dict) or parsed.get("error"):
+        raise RuntimeError(str(parsed))
+    return parsed
+
+
+def publish_sheet_async(payload: dict) -> None:
+    if not SHEET_SYNC:
+        return
+
+    def work() -> None:
+        try:
+            post_sheet(payload)
+        except Exception:
+            app.logger.exception("試算表更新失敗")
+
+    threading.Thread(target=work, name="sheet-sync", daemon=True).start()
+
+
 @app.post("/api/orders")
 def create_order():
     payload = request.get_json(silent=True) or {}
@@ -322,12 +621,13 @@ def create_order():
             ).fetchone()["n"]
             minutes = BASE_PREP_MINUTES + int(ahead) * MINUTES_PER_AHEAD
             number = next_number(conn)
+            image_code = new_image_code(conn)
             cur = conn.execute(
                 """
                 INSERT INTO orders (
                     number, items_json, total, features_json, feature_version,
-                    status, estimated_minutes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'preparing', ?, ?, ?)
+                    status, estimated_minutes, created_at, updated_at, image_code
+                ) VALUES (?, ?, ?, ?, ?, 'preparing', ?, ?, ?, ?)
                 """,
                 (
                     number,
@@ -338,6 +638,7 @@ def create_order():
                     minutes,
                     now,
                     now,
+                    image_code,
                 ),
             )
             conn.commit()
@@ -345,6 +646,17 @@ def create_order():
             body = serialize_order(conn, row)
         finally:
             conn.close()
+    publish_sheet_async(
+        {
+            "action": "order",
+            "number": body["number"],
+            "orderedAt": datetime.fromtimestamp(body["createdAt"], TAIPEI).strftime("%Y-%m-%d %H:%M:%S"),
+            "imageCode": body["imageCode"],
+            "items": items_text(body["items"]),
+            "total": body["total"],
+            "pickedUp": False,
+        }
+    )
     return jsonify(body), 201
 
 
@@ -450,6 +762,34 @@ def list_orders():
             conn.close()
 
 
+@app.delete("/api/orders/<int:order_id>")
+def delete_order(order_id: int):
+    """從及時名係移出這一筆。留存名係不刪。"""
+    with db_lock:
+        conn = connect()
+        try:
+            row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            if row is None:
+                return jsonify({"error": "找不到訂單"}), 404
+            body = serialize_order(conn, row)
+        finally:
+            conn.close()
+    if SHEET_SYNC:
+        try:
+            post_sheet({"action": "delete", "number": body["number"], "imageCode": body["imageCode"]})
+        except Exception:
+            app.logger.exception("刪除及時名係失敗")
+            return jsonify({"error": "試算表上的即時明細還沒刪掉。請先部署新版後端，或直接在「及時名係」刪除該列。"}), 502
+    with db_lock:
+        conn = connect()
+        try:
+            conn.execute("DELETE FROM orders WHERE id = ?", (order_id,))
+            conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True})
+
+
 @app.patch("/api/orders/<int:order_id>/status")
 def update_status(order_id: int):
     payload = request.get_json(silent=True) or {}
@@ -476,9 +816,18 @@ def update_status(order_id: int):
             )
             conn.commit()
             updated = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
-            return jsonify(serialize_order(conn, updated))
+            body = serialize_order(conn, updated)
         finally:
             conn.close()
+    if status == "done":
+        publish_sheet_async(
+            {
+                "action": "pickup",
+                "number": body["number"],
+                "imageCode": body["imageCode"],
+            }
+        )
+    return jsonify(body)
 
 
 @app.post("/api/admin/decay")
@@ -488,8 +837,37 @@ def admin_decay():
     return jsonify({"ok": True, "affected": affected})
 
 
+def clear_live_sheet() -> tuple[bool, str]:
+    if not SHEET_SYNC:
+        return True, ""
+    try:
+        post_sheet({"action": "delete", "all": True})
+    except Exception:
+        app.logger.exception("清除及時名係失敗")
+        return False, "全部刪不掉，是因為試算表後端還沒有刪除功能。請先部署新版本。留存名係不會刪。"
+    return True, ""
+
+
+@app.post("/api/orders/clear-live")
+def clear_live_orders():
+    ok, message = clear_live_sheet()
+    if not ok:
+        return jsonify({"error": message}), 502
+    with db_lock:
+        conn = connect()
+        try:
+            conn.execute("DELETE FROM orders")
+            conn.commit()
+        finally:
+            conn.close()
+    return jsonify({"ok": True})
+
+
 @app.post("/api/admin/reset")
 def admin_reset():
+    ok, message = clear_live_sheet()
+    if not ok:
+        return jsonify({"error": message}), 502
     with db_lock:
         conn = connect()
         try:

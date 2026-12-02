@@ -23,6 +23,7 @@ export type OrderLine = {
 export type Order = {
   id: number;
   number: string;
+  imageCode?: string;
   items: OrderLine[];
   total: number;
   status: "preparing" | "pending" | "ready" | "done";

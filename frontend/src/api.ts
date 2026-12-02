@@ -90,6 +90,14 @@ export function fetchOrders(): Promise<{ orders: Order[] }> {
   return request("/api/orders");
 }
 
+export function removeLiveOrder(id: number): Promise<{ ok: boolean }> {
+  return request(`/api/orders/${id}`, { method: "DELETE" });
+}
+
+export function clearLiveOrders(): Promise<{ ok: boolean }> {
+  return request("/api/orders/clear-live", { method: "POST", body: "{}" });
+}
+
 export function updateStatus(id: number, status: Order["status"]): Promise<Order> {
   return request(`/api/orders/${id}/status`, {
     method: "PATCH",

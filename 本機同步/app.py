@@ -24,7 +24,7 @@ SERVER_PATH = ROOT / "docs" / "server.json"
 TUNNEL_LOG = APP_DIR / "tunnel.log"
 TUNNEL_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 SHEET_ID = "1dpzGutWsjvOU_yD2A0wen_Ht_acEPI1upcOnWhxBzQM"
-SHEET_GID = "820691603"
+SHEET_GID = "0"
 SHEET_URLS = [
     f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={SHEET_GID}",
     f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&gid={SHEET_GID}",
@@ -172,8 +172,10 @@ def parse_food(csv_text: str) -> list[dict]:
     if not rows:
         return []
     header = [cell.strip() for cell in rows[0]]
-    name_at = next((i for i, name in enumerate(header) if name in {"品項", "名稱", "食物", "餐點"}), 0)
-    price_at = next((i for i, name in enumerate(header) if name in {"價格", "售價", "單價", "元"}), 1)
+    name_at = next((i for i, name in enumerate(header) if name in {"品項", "名稱", "食物", "餐點"}), None)
+    price_at = next((i for i, name in enumerate(header) if name in {"價格", "售價", "單價", "元"}), None)
+    if name_at is None or price_at is None:
+        return []
     content_names = ("餐點內容", "內容一", "內容二", "內容三")
     point_indexes = [i for i, name in enumerate(header) if name in content_names]
     if not point_indexes:
@@ -188,14 +190,15 @@ def parse_food(csv_text: str) -> list[dict]:
         raw_price = row[price_at].strip() if len(row) > price_at else "0"
         digits = "".join(ch for ch in raw_price if ch.isdigit())
         points = [row[i].strip() for i in point_indexes if i < len(row) and row[i].strip()]
+        tag = points[0] if len(points) == 1 else ""
         items.append(
             {
                 "id": f"sheet-{index}",
                 "name": row[name_at].strip(),
                 "price": int(digits or "0"),
-                "tag": "",
+                "tag": tag,
                 "category": "food",
-                "points": points[:3],
+                "points": [] if tag else points[:3],
             }
         )
     return items
@@ -224,7 +227,7 @@ class SyncApp:
         self.food_label.pack(fill="x", padx=16, pady=8)
         tk.Label(
             self.root,
-            text="取餐號碼每 10 秒檢查一次，有變動才推上 Git。\n食物每 1 分鐘讀取試算表的品項、價格和餐點內容。\n外出網址有變動才寫進 Git。",
+            text="取餐號碼每 10 秒檢查一次，有變動才推上 Git。\n食物每 1 分鐘讀取試算表「食物」分頁的品項和價格。\n外出網址有變動才寫進 Git。",
             justify="left",
         ).pack(fill="x", padx=16, pady=8)
         tk.Button(self.root, text="立即同步", command=self.sync_now).pack(pady=12)

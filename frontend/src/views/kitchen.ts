@@ -1,39 +1,20 @@
-import { decayOneMinute, fetchOrders, resetOrders, updateStatus } from "../api";
+import { clearLiveOrders, fetchOrders, removeLiveOrder, updateStatus } from "../api";
 import { button, el, go } from "../dom";
 import type { Order } from "../types";
-
-const NEXT: Record<Order["status"], Order["status"]> = {
-  preparing: "pending",
-  pending: "ready",
-  ready: "done",
-  done: "preparing",
-};
-
-const NEXT_LABEL: Record<Order["status"], string> = {
-  preparing: "改為待取餐",
-  pending: "改為可取餐",
-  ready: "改為已取餐",
-  done: "重設為製作中",
-};
 
 export function mountKitchen(root: HTMLElement): () => void {
   let timer = 0;
   const shell = el("main", "screen");
   const header = el("header", "topbar");
-  header.append(button("返回首頁", "btn btn-small", () => go("/")), el("h1", "page-title", "廚房出餐測試"));
+  header.append(button("返回首頁", "btn btn-small", () => go("/")), el("h1", "page-title", "即時明細"));
   const tools = el("div", "inline-actions");
-  const notice = el("p", "fine-print", "這頁只供攤位人員測試。模擬一分鐘會讓製作中與待取餐的訂單減少 1 分鐘，到 0 分鐘時改為可取餐。");
+  const notice = el("p", "fine-print", "這頁跟試算表「及時名係」相同。單獨刪除和全部刪除都只清即時明細，留存名係會保留。");
   const list = el("div", "kitchen-list");
   tools.append(
     button("重新整理", "btn btn-small", () => void load()),
-    button("模擬經過 1 分鐘", "btn btn-secondary", () => {
-      decayOneMinute().then(() => load()).catch((error: Error) => {
-        notice.textContent = error.message;
-      });
-    }),
-    button("清空全部訂單", "btn btn-ghost", () => {
-      if (!confirm("確定清除所有測試訂單？")) return;
-      resetOrders().then(() => load()).catch((error: Error) => {
+    button("全部刪除", "btn btn-ghost", () => {
+      if (!confirm("確定刪除及時名係的全部明細？留存名係會保留。")) return;
+      clearLiveOrders().then(load).catch((error: Error) => {
         notice.textContent = error.message;
       });
     }),
@@ -45,11 +26,12 @@ export function mountKitchen(root: HTMLElement): () => void {
     fetchOrders()
       .then(({ orders }) => {
         list.replaceChildren();
-        if (orders.length === 0) {
-          list.append(el("p", "message", "目前沒有訂單"));
+        const live = [...orders].sort((left, right) => left.number.localeCompare(right.number));
+        if (live.length === 0) {
+          list.append(el("p", "message", "及時名係目前沒有明細"));
           return;
         }
-        orders.forEach((order) => list.append(renderOrder(order, load)));
+        live.forEach((order) => list.append(renderOrder(order, load, notice)));
       })
       .catch((error: Error) => {
         list.replaceChildren(el("p", "message error", error.message));
@@ -61,21 +43,51 @@ export function mountKitchen(root: HTMLElement): () => void {
   return () => window.clearInterval(timer);
 }
 
-function renderOrder(order: Order, reload: () => void): HTMLElement {
+function orderedAt(order: Order): string {
+  return new Date(order.createdAt * 1000).toLocaleString("zh-TW", {
+    timeZone: "Asia/Taipei",
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function renderOrder(order: Order, reload: () => void, notice: HTMLElement): HTMLElement {
+  const pickedUp = order.status === "done";
   const card = el("article", "kitchen-card");
   const title = el("div", "kitchen-title");
-  title.append(el("strong", "", `#${order.number}`), el("span", `badge status-${order.status}`, order.statusLabel));
+  title.append(
+    el("strong", "", `#${order.number}`),
+    el("span", `badge status-${order.status}`, pickedUp ? "已拿餐" : "未拿餐"),
+  );
   const lines = el("p", "kitchen-items", order.items.map((item) => `${item.name}×${item.qty}`).join("、"));
   const meta = el(
     "p",
     "fine-print",
-    `$${order.total}　前方 ${order.ahead} 位　剩餘 ${order.estimatedMinutes} 分鐘　${order.hasFeatures ? "已建立幾何特徵" : "無線索，僅能用號碼查"}`,
+    `點餐時間 ${orderedAt(order)}　圖片代碼 ${order.imageCode || "無"}　金額 $${order.total}`,
   );
-  const change = button(NEXT_LABEL[order.status], "btn btn-small", () => {
-    updateStatus(order.id, NEXT[order.status]).then(reload).catch((error: Error) => {
-      meta.textContent = error.message;
-    });
-  });
-  card.append(title, lines, meta, change);
+  const actions = el("div", "inline-actions");
+  if (!pickedUp) {
+    actions.append(
+      button("標為已拿餐", "btn btn-small", () => {
+        updateStatus(order.id, "done").then(reload).catch((error: Error) => {
+          notice.textContent = error.message;
+        });
+      }),
+    );
+  }
+  actions.append(
+    button("單獨刪除", "btn btn-ghost", () => {
+      if (!confirm(`確定單獨刪除 #${order.number}？留存名係會保留。`)) return;
+      removeLiveOrder(order.id).then(reload).catch((error: Error) => {
+        notice.textContent = error.message;
+      });
+    }),
+  );
+  card.append(title, lines, meta, actions);
   return card;
 }

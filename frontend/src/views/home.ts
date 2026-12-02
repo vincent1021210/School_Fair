@@ -29,7 +29,7 @@ export function mountHome(root: HTMLElement): () => void {
   });
 
   const footer = el("footer", "staff-row");
-  footer.append(button("工作人員：出餐狀態", "text-link", () => go("/kitchen")));
+  footer.append(button("工作人員：即時明細", "text-link", () => go("/kitchen")));
   const fullscreen = button("全螢幕顯示", "text-link", () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => undefined);

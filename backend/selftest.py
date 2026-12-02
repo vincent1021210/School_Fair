@@ -10,6 +10,7 @@ TEMP_DB = Path(tempfile.gettempdir()) / "class-drive-thru-selftest.db"
 if TEMP_DB.exists():
     TEMP_DB.unlink()
 os.environ["ORDER_DB"] = str(TEMP_DB)
+os.environ["SHEET_SYNC"] = "0"
 
 from app import FEATURE_DIM, app  # noqa: E402
 
