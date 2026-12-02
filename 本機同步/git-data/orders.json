@@ -1,47 +1,4 @@
 {
-  "updatedAt": "2026-12-02T20:24:39",
-  "numbers": [
-    {
-      "number": "001",
-      "status": "已取餐",
-      "items": "香酥雞排×1",
-      "total": 60,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "002",
-      "status": "已取餐",
-      "items": "地瓜球×1",
-      "total": 40,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "003",
-      "status": "已取餐",
-      "items": "炒泡麵×1",
-      "total": 50,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "004",
-      "status": "已取餐",
-      "items": "炒泡麵×1",
-      "total": 50,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "005",
-      "status": "已取餐",
-      "items": "炒泡麵×1",
-      "total": 50,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "006",
-      "status": "已取餐",
-      "items": "炒泡麵×1",
-      "total": 50,
-      "estimatedMinutes": 0
-    }
-  ]
+  "updatedAt": "2026-12-02T20:41:10",
+  "numbers": []
 }
