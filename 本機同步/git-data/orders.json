@@ -1,12 +1,4 @@
 {
-  "updatedAt": "2026-12-03T19:58:30",
-  "numbers": [
-    {
-      "number": "001",
-      "status": "已取餐",
-      "items": "冬瓜茶×1、烤香腸×1",
-      "total": 85,
-      "estimatedMinutes": 0
-    }
-  ]
+  "updatedAt": "2026-12-03T19:58:40",
+  "numbers": []
 }
