@@ -114,8 +114,8 @@ export function mountOrder(root: HTMLElement): () => void {
   const loadMenu = () => {
     fetchMenu()
       .then((data) => {
-        categories = data.categories;
         menu = data.items;
+        categories = data.categories.filter((category) => menu.some((item) => item.category === category.id));
         if (!categories.some((category) => category.id === activeCategory) && categories[0]) {
           activeCategory = categories[0].id;
         }
