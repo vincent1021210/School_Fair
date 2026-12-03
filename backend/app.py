@@ -200,11 +200,14 @@ def ahead_count(conn: sqlite3.Connection, order_id: int) -> int:
 
 
 def serialize_order(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
+    _, catalog = current_catalog()
+    groups = {item["name"]: item.get("group") or "" for item in catalog if isinstance(item, dict)}
+    items = [{**item, "group": groups.get(item["name"], "")} for item in json.loads(row["items_json"])]
     return {
         "id": row["id"],
         "number": row["number"],
         "imageCode": row["image_code"],
-        "items": json.loads(row["items_json"]),
+        "items": items,
         "total": row["total"],
         "status": row["status"],
         "statusLabel": STATUS_LABELS.get(row["status"], row["status"]),
@@ -365,6 +368,7 @@ def menu_from_sheet(payload: dict) -> list[dict]:
                 "tag": note,
                 "category": "food",
                 "limit": limit,
+                "group": str(row.get("group") or "").strip(),
             }
         )
     return items

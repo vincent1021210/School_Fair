@@ -65,7 +65,11 @@ function renderOrder(order: Order, reload: () => void, notice: HTMLElement): HTM
     el("strong", "", `#${order.number}`),
     el("span", `badge status-${order.status}`, order.status === "done" ? "已拿餐" : cooking ? "製作中" : "待取餐"),
   );
-  const lines = el("p", "kitchen-items", order.items.map((item) => `${item.name}×${item.qty}`).join("、"));
+  const lines = el(
+    "p",
+    "kitchen-items",
+    order.items.map((item) => `${item.name}×${item.qty}${item.group ? `（${item.group}）` : ""}`).join("、"),
+  );
   const meta = el(
     "p",
     "fine-print",

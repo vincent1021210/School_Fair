@@ -115,6 +115,11 @@ def main() -> None:
     assert listed["cola"]["remaining"] is None
     del ice["limit"]
 
+    ice["group"] = "第三組"
+    grouped = client.get(f"/api/orders/by-number/{two.json['number']}").json
+    assert grouped["items"][0]["group"] == "第三組"
+    del ice["group"]
+
     print("selftest ok")
 
 

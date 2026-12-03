@@ -20,6 +20,7 @@ export type OrderLine = {
   price: number;
   qty: number;
   lineTotal: number;
+  group?: string;
 };
 
 export type Order = {
