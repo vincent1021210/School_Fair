@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T15:57:31",
+  "updatedAt": "2026-12-03T15:58:31",
   "numbers": [
     {
       "number": "001",
@@ -13,7 +13,7 @@
       "status": "製作中",
       "items": "冬瓜檸檬×1",
       "total": 0,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     }
   ]
 }
