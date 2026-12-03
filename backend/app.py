@@ -369,6 +369,7 @@ def menu_from_sheet(payload: dict) -> list[dict]:
                 "category": "food",
                 "limit": limit,
                 "group": str(row.get("group") or "").strip(),
+                "remark": str(row.get("remark") or "").strip(),
             }
         )
     return items

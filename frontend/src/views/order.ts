@@ -76,6 +76,7 @@ export function mountOrder(root: HTMLElement): () => void {
       const name = el("h2", "item-name", item.name);
       if (item.tag) name.append(el("span", "tag", item.tag));
       info.append(name, el("p", "price", `$${item.price}`));
+      if (item.remark) info.append(el("p", "item-remark", `備註：${item.remark}`));
       if (item.remaining != null) {
         info.append(el("p", "fine-print", item.remaining === 0 ? "已售完" : `剩 ${item.remaining} 份`));
       }

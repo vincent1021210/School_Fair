@@ -4,6 +4,7 @@ const LIVE = "及時名係";
 const KEPT = "留存名係";
 const LIMIT = "上限數量";
 const GROUP = "小組";
+const REMARK = "備註";
 const ORDER_HEADER = ["號碼", "點餐時間", "圖片代碼", "餐點明細", "金額", "是否拿餐"];
 
 function spreadsheet() {
@@ -37,6 +38,7 @@ function readMenu() {
   const food = sheet(FOOD);
   ensureColumn(food, LIMIT);
   ensureColumn(food, GROUP);
+  ensureColumn(food, REMARK);
   const values = food.getDataRange().getValues();
   if (values.length < 2) return { items: [] };
   const header = values[0].map(String);
@@ -45,6 +47,7 @@ function readMenu() {
   const noteAt = header.indexOf("餐點內容");
   const limitAt = header.indexOf(LIMIT);
   const groupAt = header.indexOf(GROUP);
+  const remarkAt = header.indexOf(REMARK);
   const items = [];
   for (let i = 1; i < values.length; i++) {
     const name = String(values[i][nameAt] || "").trim();
@@ -56,6 +59,7 @@ function readMenu() {
       note: noteAt >= 0 ? String(values[i][noteAt] || "") : "",
       limit: limit === "" ? null : Number(limit),
       group: groupAt >= 0 ? String(values[i][groupAt] || "").trim() : "",
+      remark: remarkAt >= 0 ? String(values[i][remarkAt] || "").trim() : "",
     });
   }
   return { items: items };

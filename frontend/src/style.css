@@ -105,6 +105,7 @@ button { cursor: pointer; }
 .item-name, .section-label { margin: 0; font-size: 24px; }
 .tag { margin-left: 8px; font-size: 14px; background: var(--yellow); color: #3a2d08; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
 .price { margin: 4px 0 0; color: #8a6a10; font-weight: 700; }
+.item-remark { margin: 6px 0 0; padding: 4px 10px; border-radius: 8px; background: #fff4e4; color: #7a4a00; font-size: 15px; font-weight: 700; display: inline-block; }
 .qty { display: flex; align-items: center; gap: 8px; }
 .qty-btn { width: 52px; height: 52px; border-radius: 50%; border: 0; background: #ffe9a8; font-size: 28px; }
 .qty-num { min-width: 1.4em; text-align: center; font-size: 24px; font-weight: 800; }

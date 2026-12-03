@@ -12,7 +12,7 @@ if TEMP_DB.exists():
 os.environ["ORDER_DB"] = str(TEMP_DB)
 os.environ["SHEET_SYNC"] = "0"
 
-from app import FEATURE_DIM, MENU, app  # noqa: E402
+from app import FEATURE_DIM, MENU, app, menu_from_sheet  # noqa: E402
 
 
 def features(fill: float) -> list[float]:
@@ -119,6 +119,9 @@ def main() -> None:
     grouped = client.get(f"/api/orders/by-number/{two.json['number']}").json
     assert grouped["items"][0]["group"] == "第三組"
     del ice["group"]
+
+    parsed = menu_from_sheet({"items": [{"name": "冬瓜茶", "price": 50, "remark": " 冬瓜檸檬+5元 "}]})
+    assert parsed[0]["remark"] == "冬瓜檸檬+5元"
 
     print("selftest ok")
 

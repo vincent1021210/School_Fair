@@ -11,6 +11,7 @@ export type MenuItem = {
   category: string;
   points?: string[];
   limit?: number | null;
+  remark?: string;
   remaining?: number | null;
 };
 
