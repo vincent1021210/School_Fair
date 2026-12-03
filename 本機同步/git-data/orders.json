@@ -1,4 +1,12 @@
 {
-  "updatedAt": "2026-12-04T00:24:20",
-  "numbers": []
+  "updatedAt": "2026-12-04T00:25:00",
+  "numbers": [
+    {
+      "number": "001",
+      "status": "製作中",
+      "items": "炒泡麵_味味口味×10、炒泡麵_雞汁口味×10、炒泡麵_醬油口味×5",
+      "total": 0,
+      "estimatedMinutes": 2
+    }
+  ]
 }
