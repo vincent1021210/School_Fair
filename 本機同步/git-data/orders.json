@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T14:06:41",
+  "updatedAt": "2026-12-04T14:07:41",
   "numbers": [
     {
       "number": "001",
@@ -20,7 +20,7 @@
       "status": "製作中",
       "items": "炒泡麵_味味口味×1",
       "total": 70,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     }
   ]
 }
