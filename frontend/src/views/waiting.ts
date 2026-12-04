@@ -34,7 +34,7 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
     const ticket = el("p", "ticket", `#${order.number}`);
     const badge = el("p", `badge status-${order.status}`, order.statusLabel);
     const grid = el("div", "stat-grid");
-    grid.append(stat("前方等待", `${order.ahead} 位`), stat("預估時間", order.status === "ready" || order.status === "done" ? "0 分鐘" : `${order.estimatedMinutes} 分鐘`));
+    grid.append(stat("前方等待", `${order.ahead} 位`));
     const list = el("ul", "order-lines");
     order.items.forEach((item) => {
       const row = el("li");
@@ -48,7 +48,7 @@ export function mountWaiting(root: HTMLElement, number: string): () => void {
       el("h2", "section-label", "點餐明細"),
       list,
       el("p", "total-line", `合計 $${order.total}`),
-      el("p", "fine-print", "預估時間由伺服器每 60 秒更新一次；廚房改變狀態時，這頁約每 5 秒同步。"),
+      el("p", "fine-print", "廚房改變狀態時，這頁約每 5 秒同步。"),
     );
     if (order.status === "ready") {
       body.prepend(el("p", "ready-banner", "可以取餐了，請到拿餐櫃檯掃臉付錢"));

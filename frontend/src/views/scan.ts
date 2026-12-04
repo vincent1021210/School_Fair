@@ -85,7 +85,7 @@ export function mountScan(root: HTMLElement, mode: "register" | "lookup" | "pick
       card.append(
         el("p", "eyebrow", "點餐成功"),
         el("h2", "ticket", `#${order.number}`),
-        el("p", "", `前方 ${order.ahead} 位，預估約 ${order.estimatedMinutes} 分鐘`),
+        el("p", "", `前方 ${order.ahead} 位`),
       );
       mask.append(card);
       shell.append(mask);

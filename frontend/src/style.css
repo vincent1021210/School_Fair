@@ -132,7 +132,7 @@ button { cursor: pointer; }
 .status-pending { background: #fff4e4; }
 .status-ready { background: #fff1a8; color: #3a2d08; }
 .status-done { background: #e6e6e6; }
-.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .stat { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
 .stat strong { font-size: 36px; }
 .order-lines { list-style: none; padding: 0; margin: 0; }
