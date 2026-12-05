@@ -1,18 +1,11 @@
 {
-  "updatedAt": "2026-12-05T10:44:36",
+  "updatedAt": "2026-12-05T10:44:46",
   "numbers": [
     {
       "number": "033",
       "status": "可取餐",
       "items": "炒泡麵_味味口味×1、奶茶×1",
       "total": 120,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "034",
-      "status": "可取餐",
-      "items": "炒泡麵_醬油口味×2、烤香腸×1",
-      "total": 135,
       "estimatedMinutes": 0
     },
     {
@@ -49,6 +42,13 @@
       "items": "QQㄋㄟㄋㄟ好喝到咩噗茶×2",
       "total": 110,
       "estimatedMinutes": 4
+    },
+    {
+      "number": "034",
+      "status": "製作中",
+      "items": "炒泡麵_醬油口味×2、烤香腸×1",
+      "total": 135,
+      "estimatedMinutes": 2
     }
   ]
 }
