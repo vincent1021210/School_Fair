@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T10:59:06",
+  "updatedAt": "2026-12-05T10:59:36",
   "numbers": [
     {
       "number": "042",
@@ -10,10 +10,10 @@
     },
     {
       "number": "044",
-      "status": "製作中",
+      "status": "可取餐",
       "items": "鬆餅：蜂蜜×1",
       "total": 50,
-      "estimatedMinutes": 1
+      "estimatedMinutes": 0
     }
   ]
 }
