@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T09:43:34",
+  "updatedAt": "2026-12-05T09:44:04",
   "numbers": [
     {
       "number": "002",
@@ -82,6 +82,13 @@
       "number": "017",
       "status": "製作中",
       "items": "奶茶×1、鬆餅：原味×1",
+      "total": 100,
+      "estimatedMinutes": 8
+    },
+    {
+      "number": "018",
+      "status": "製作中",
+      "items": "奶茶×2",
       "total": 100,
       "estimatedMinutes": 8
     }
