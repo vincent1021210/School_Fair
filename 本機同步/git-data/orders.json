@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T09:49:34",
+  "updatedAt": "2026-12-05T09:50:34",
   "numbers": [
     {
       "number": "002",
@@ -83,35 +83,35 @@
       "status": "製作中",
       "items": "奶茶×1、鬆餅：原味×1",
       "total": 100,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     },
     {
       "number": "018",
       "status": "製作中",
       "items": "奶茶×2",
       "total": 100,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     },
     {
       "number": "019",
       "status": "製作中",
       "items": "炒泡麵_雞汁口味×1",
       "total": 70,
-      "estimatedMinutes": 4
+      "estimatedMinutes": 3
     },
     {
       "number": "020",
       "status": "製作中",
       "items": "QQㄋㄟㄋㄟ好喝到咩噗茶×1",
       "total": 55,
-      "estimatedMinutes": 9
+      "estimatedMinutes": 8
     },
     {
       "number": "021",
       "status": "製作中",
       "items": "烤香腸×1、奶茶×1",
       "total": 85,
-      "estimatedMinutes": 11
+      "estimatedMinutes": 10
     }
   ]
 }
