@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T10:39:36",
+  "updatedAt": "2026-12-05T10:39:46",
   "numbers": [
     {
       "number": "033",
@@ -28,13 +28,6 @@
       "items": "奶茶×1、烤香腸×1",
       "total": 85,
       "estimatedMinutes": 3
-    },
-    {
-      "number": "040",
-      "status": "製作中",
-      "items": "烤香腸×3",
-      "total": 105,
-      "estimatedMinutes": 4
     },
     {
       "number": "041",
