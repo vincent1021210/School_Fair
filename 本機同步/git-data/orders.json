@@ -1,12 +1,4 @@
 {
-  "updatedAt": "2026-12-05T11:06:36",
-  "numbers": [
-    {
-      "number": "042",
-      "status": "可取餐",
-      "items": "奶茶×2、鬆餅：巧克力×2、鬆餅：原味×3",
-      "total": 350,
-      "estimatedMinutes": 0
-    }
-  ]
+  "updatedAt": "2026-12-05T11:08:17",
+  "numbers": []
 }
