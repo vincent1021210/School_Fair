@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T09:07:32",
+  "updatedAt": "2026-12-05T09:08:32",
   "numbers": [
     {
       "number": "001",
@@ -17,10 +17,10 @@
     },
     {
       "number": "003",
-      "status": "製作中",
+      "status": "可取餐",
       "items": "爆米花×1",
       "total": 50,
-      "estimatedMinutes": 3
+      "estimatedMinutes": 0
     }
   ]
 }
