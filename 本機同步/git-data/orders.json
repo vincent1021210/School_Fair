@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T10:32:05",
+  "updatedAt": "2026-12-05T10:32:35",
   "numbers": [
     {
       "number": "024",
@@ -27,7 +27,7 @@
       "status": "製作中",
       "items": "烤香腸×1、蔥油餅×1",
       "total": 85,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     }
   ]
 }
