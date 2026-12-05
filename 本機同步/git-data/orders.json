@@ -1,13 +1,6 @@
 {
-  "updatedAt": "2026-12-05T10:09:35",
+  "updatedAt": "2026-12-05T10:09:55",
   "numbers": [
-    {
-      "number": "013",
-      "status": "可取餐",
-      "items": "冬瓜檸檬×1、冬瓜茶×1、奶茶×1",
-      "total": 150,
-      "estimatedMinutes": 0
-    },
     {
       "number": "015",
       "status": "可取餐",
