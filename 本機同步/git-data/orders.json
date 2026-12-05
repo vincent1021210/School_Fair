@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T09:33:33",
+  "updatedAt": "2026-12-05T09:34:33",
   "numbers": [
     {
       "number": "002",
@@ -55,7 +55,7 @@
       "status": "製作中",
       "items": "炒泡麵_醬油口味×1、炒泡麵_雞汁口味×1、冬瓜茶×1",
       "total": 170,
-      "estimatedMinutes": 3
+      "estimatedMinutes": 2
     }
   ]
 }
