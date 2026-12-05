@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T10:20:55",
+  "updatedAt": "2026-12-05T10:21:35",
   "numbers": [
     {
       "number": "023",
@@ -20,21 +20,21 @@
       "status": "製作中",
       "items": "炒泡麵_雞汁口味×1",
       "total": 70,
-      "estimatedMinutes": 2
+      "estimatedMinutes": 1
     },
     {
       "number": "031",
       "status": "製作中",
       "items": "炒泡麵_雞汁口味×1",
       "total": 70,
-      "estimatedMinutes": 3
+      "estimatedMinutes": 2
     },
     {
       "number": "032",
       "status": "製作中",
       "items": "鬆餅：原味×1",
       "total": 50,
-      "estimatedMinutes": 7
+      "estimatedMinutes": 6
     }
   ]
 }
