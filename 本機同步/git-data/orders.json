@@ -1,13 +1,6 @@
 {
-  "updatedAt": "2026-12-05T10:11:55",
+  "updatedAt": "2026-12-05T10:12:05",
   "numbers": [
-    {
-      "number": "018",
-      "status": "可取餐",
-      "items": "奶茶×2",
-      "total": 100,
-      "estimatedMinutes": 0
-    },
     {
       "number": "019",
       "status": "可取餐",
