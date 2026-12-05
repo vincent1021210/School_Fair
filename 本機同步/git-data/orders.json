@@ -1,13 +1,6 @@
 {
-  "updatedAt": "2026-12-05T10:01:34",
+  "updatedAt": "2026-12-05T10:02:14",
   "numbers": [
-    {
-      "number": "004",
-      "status": "可取餐",
-      "items": "炒泡麵_味味口味×1、冬瓜茶×1",
-      "total": 120,
-      "estimatedMinutes": 0
-    },
     {
       "number": "005",
       "status": "可取餐",
