@@ -1,20 +1,6 @@
 {
-  "updatedAt": "2026-12-05T10:09:55",
+  "updatedAt": "2026-12-05T10:10:05",
   "numbers": [
-    {
-      "number": "015",
-      "status": "可取餐",
-      "items": "冬瓜檸檬×1",
-      "total": 50,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "016",
-      "status": "可取餐",
-      "items": "炒泡麵_雞汁口味×1、鬆餅：原味×1、奶茶×1、爆米花×1",
-      "total": 220,
-      "estimatedMinutes": 0
-    },
     {
       "number": "017",
       "status": "可取餐",
