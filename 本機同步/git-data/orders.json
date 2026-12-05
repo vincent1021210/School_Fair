@@ -1,18 +1,11 @@
 {
-  "updatedAt": "2026-12-05T09:35:33",
+  "updatedAt": "2026-12-05T09:36:03",
   "numbers": [
     {
       "number": "002",
       "status": "可取餐",
       "items": "炒泡麵_醬油口味×1、冬瓜檸檬×1",
       "total": 100,
-      "estimatedMinutes": 0
-    },
-    {
-      "number": "003",
-      "status": "可取餐",
-      "items": "QQㄋㄟㄋㄟ好喝到咩噗茶×1",
-      "total": 55,
       "estimatedMinutes": 0
     },
     {
@@ -63,6 +56,13 @@
       "items": "鬆餅：蜂蜜×1、冬瓜茶×1、冬瓜檸檬×1",
       "total": 150,
       "estimatedMinutes": 3
+    },
+    {
+      "number": "012",
+      "status": "製作中",
+      "items": "炒泡麵_醬油口味×1",
+      "total": 50,
+      "estimatedMinutes": 6
     }
   ]
 }
