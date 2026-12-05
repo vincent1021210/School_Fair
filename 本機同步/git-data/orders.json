@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-05T09:55:34",
+  "updatedAt": "2026-12-05T09:56:04",
   "numbers": [
     {
       "number": "004",
@@ -63,13 +63,6 @@
       "items": "QQㄋㄟㄋㄟ好喝到咩噗茶×1",
       "total": 55,
       "estimatedMinutes": 3
-    },
-    {
-      "number": "021",
-      "status": "製作中",
-      "items": "烤香腸×1、奶茶×1",
-      "total": 85,
-      "estimatedMinutes": 5
     }
   ]
 }
