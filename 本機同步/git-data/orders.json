@@ -1,13 +1,6 @@
 {
-  "updatedAt": "2026-12-05T09:08:32",
+  "updatedAt": "2026-12-05T09:08:52",
   "numbers": [
-    {
-      "number": "001",
-      "status": "可取餐",
-      "items": "烤香腸×2",
-      "total": 70,
-      "estimatedMinutes": 0
-    },
     {
       "number": "002",
       "status": "可取餐",
